@@ -1,6 +1,6 @@
 # Slippery Slide — Sliding Puzzle Simulator & Trainer
 
-A zero-dependency, browser-based speedsliding simulator, trainer, optimal/constructive solver, and solve replay workbench. Inspired by the offline-first, dark slate-navy workbench aesthetic of [ycube26/FMC_trainer](https://github.com/ycube26/FMC_trainer).
+A browser-based speedsliding simulator, trainer, and optimal/constructive solver, with solve replay.
 
 ## Features
 
