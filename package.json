@@ -1,0 +1,11 @@
+{
+  "name": "slippery-slide",
+  "version": "1.0.0",
+  "description": "Zero-dependency browser-based sliding puzzle speedsolving simulator, trainer, optimal/constructive solver, and replay workbench.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run_all.mjs"
+  },
+  "license": "MIT"
+}

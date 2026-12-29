@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slippery Slide — Sliding Puzzle Simulator &amp; Trainer</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a
+        id="home-link"
+        class="home-link"
+        href="https://ycube26.github.io/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="YC's Cubing Tools homepage"
+      >← YC's Cubing Tools</a>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="15 puzzle logo">
+            <rect width="37" height="37" fill="#000000"/>
+            <rect x="1" y="1" width="8" height="8" fill="#e94949"/>
+            <rect x="10" y="1" width="8" height="8" fill="#e94949"/>
+            <rect x="19" y="1" width="8" height="8" fill="#e94949"/>
+            <rect x="28" y="1" width="8" height="8" fill="#e94949"/>
+            <rect x="1" y="10" width="8" height="8" fill="#e9e949"/>
+            <rect x="10" y="10" width="8" height="8" fill="#49e949"/>
+            <rect x="19" y="10" width="8" height="8" fill="#49e949"/>
+            <rect x="28" y="10" width="8" height="8" fill="#49e949"/>
+            <rect x="1" y="19" width="8" height="8" fill="#e9e949"/>
+            <rect x="10" y="19" width="8" height="8" fill="#49e9e9"/>
+            <rect x="19" y="19" width="8" height="8" fill="#4949e9"/>
+            <rect x="28" y="19" width="8" height="8" fill="#4949e9"/>
+            <rect x="1" y="28" width="8" height="8" fill="#e9e949"/>
+            <rect x="10" y="28" width="8" height="8" fill="#49e9e9"/>
+            <rect x="19" y="28" width="8" height="8" fill="#e949e9"/>
+            <rect x="28" y="28" width="8" height="8" fill="#121212"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Slippery Slide</h1>
+          <p class="subtitle">N×M Speedsliding · IDA* Solver · Replay</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Workspace views">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="simulator" type="button">Simulator</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="replay" type="button">Replay &amp; Analysis</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="history" type="button">History &amp; Stats</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="settings" type="button">Settings</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="quick-input-btn" class="pill-btn" type="button" title="Toggle mouse input mode (Hover-to-slide vs Click-to-slide)">
+        Input: <strong id="quick-input-label">Hover</strong>
+      </button>
+      <button id="quick-sound-btn" class="pill-btn" type="button" title="Toggle subtle Web Audio cues" aria-pressed="false">
+        Sound: <strong id="quick-sound-label">Off</strong>
+      </button>
+      <button id="quick-theme-btn" class="pill-btn" type="button" title="Switch dark/light theme">
+        Theme: <strong id="quick-theme-label">Dark</strong>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== SIMULATOR TAB ==================== -->
+    <section id="tab-simulator" class="tab-panel" role="tabpanel">
+      <div class="workbench-grid">
+        <div class="primary-column">
+          <div class="control-strip card">
+            <div class="control-row">
+              <span class="control-label">Mode</span>
+              <div class="chip-group" id="mode-chips" role="group" aria-label="Practice mode">
+                <button class="chip-btn active" data-mode="standard" type="button">Standard</button>
+                <button class="chip-btn" data-mode="marathon" type="button">Marathon</button>
+                <button class="chip-btn" data-mode="relay" type="button">Relay</button>
+                <button class="chip-btn" data-mode="drill" data-drill="fringe" type="button">Fringe</button>
+                <button class="chip-btn" data-mode="drill" data-drill="last2rows" type="button">Last 2 Rows</button>
+                <button class="chip-btn" data-mode="drill" data-drill="last3x3" type="button">Last 3×3</button>
+                <button class="chip-btn" data-mode="custom" type="button">Custom</button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <span class="control-label">Size</span>
+              <div class="size-controls">
+                <div class="chip-group" id="size-presets" role="group" aria-label="Preset puzzle sizes">
+                  <button class="chip-btn" data-cols="3" data-rows="3" type="button" title="Switch to 3×3 (Key 3)">3×3</button>
+                  <button class="chip-btn active" data-cols="4" data-rows="4" type="button" title="Switch to 4×4 (Key 4)">4×4</button>
+                  <button class="chip-btn" data-cols="5" data-rows="5" type="button" title="Switch to 5×5 (Key 5)">5×5</button>
+                  <button class="chip-btn" data-cols="6" data-rows="6" type="button" title="Switch to 6×6 (Key 6)">6×6</button>
+                  <button class="chip-btn" data-cols="7" data-rows="7" type="button" title="Switch to 7×7 (Key 7)">7×7</button>
+                  <button class="chip-btn" data-cols="8" data-rows="8" type="button" title="Switch to 8×8 (Key 8)">8×8</button>
+                  <button class="chip-btn" data-cols="9" data-rows="9" type="button" title="Switch to 9×9 (Key 9)">9×9</button>
+                  <button class="chip-btn" data-cols="10" data-rows="10" type="button" title="Switch to 10×10 (Key 0)">10×10</button>
+                </div>
+                <div class="custom-size-inputs">
+                  <label class="inline-num">
+                    <span>W</span>
+                    <input id="input-cols" type="number" min="2" max="10" value="4" aria-label="Grid width">
+                  </label>
+                  <span aria-hidden="true">×</span>
+                  <label class="inline-num">
+                    <span>H</span>
+                    <input id="input-rows" type="number" min="2" max="10" value="4" aria-label="Grid height">
+                  </label>
+                  <button id="btn-apply-size" class="btn btn-sm" type="button">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <span class="control-label">Scheme</span>
+              <div class="chip-group" id="scheme-chips" role="group" aria-label="Color schemes"></div>
+            </div>
+
+            <div id="marathon-subrow" class="control-row hidden">
+              <span class="control-label">Marathon</span>
+              <div class="size-controls">
+                <div class="chip-group" id="marathon-chips">
+                  <button class="chip-btn active" data-count="5" type="button">5 solves</button>
+                  <button class="chip-btn" data-count="10" type="button">10 solves</button>
+                  <button class="chip-btn" data-count="20" type="button">20 solves</button>
+                  <button class="chip-btn" data-count="42" type="button">42 solves</button>
+                </div>
+                <div class="custom-size-inputs">
+                  <label class="inline-num">
+                    <span>Custom</span>
+                    <input id="input-marathon-count" type="number" min="2" max="500" value="5" aria-label="Custom marathon puzzle count">
+                  </label>
+                  <button id="btn-apply-marathon" class="btn btn-sm" type="button">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="relay-subrow" class="control-row hidden">
+              <span class="control-label">Relay</span>
+              <div class="relay-controls">
+                <div class="chip-group" id="relay-chips">
+                  <button class="chip-btn active" data-relay="2-4" type="button">2×2 → 4×4</button>
+                  <button class="chip-btn" data-relay="2-5" type="button">2×2 → 5×5</button>
+                  <button class="chip-btn" data-relay="3-5" type="button">3×3 → 5×5</button>
+                  <button class="chip-btn" data-relay="custom" type="button">Custom</button>
+                </div>
+                <div id="relay-custom-builder" class="relay-builder hidden">
+                  <div id="relay-stage-list" class="relay-stage-list" aria-label="Custom relay puzzle sequence"></div>
+                  <div class="relay-builder-row">
+                    <div class="chip-group" id="relay-quick-add" role="group" aria-label="Quick add square puzzle to relay">
+                      <button class="chip-btn btn-xs" data-cols="2" data-rows="2" type="button">+2×2</button>
+                      <button class="chip-btn btn-xs" data-cols="3" data-rows="3" type="button">+3×3</button>
+                      <button class="chip-btn btn-xs" data-cols="4" data-rows="4" type="button">+4×4</button>
+                      <button class="chip-btn btn-xs" data-cols="5" data-rows="5" type="button">+5×5</button>
+                      <button class="chip-btn btn-xs" data-cols="6" data-rows="6" type="button">+6×6</button>
+                      <button class="chip-btn btn-xs" data-cols="7" data-rows="7" type="button">+7×7</button>
+                      <button class="chip-btn btn-xs" data-cols="8" data-rows="8" type="button">+8×8</button>
+                      <button class="chip-btn btn-xs" data-cols="9" data-rows="9" type="button">+9×9</button>
+                      <button class="chip-btn btn-xs" data-cols="10" data-rows="10" type="button">+10×10</button>
+                    </div>
+                  </div>
+                  <div class="relay-builder-row">
+                    <div class="custom-size-inputs">
+                      <label class="inline-num">
+                        <span>W</span>
+                        <input id="input-relay-cols" type="number" min="2" max="10" value="4" aria-label="Relay puzzle width">
+                      </label>
+                      <span aria-hidden="true">×</span>
+                      <label class="inline-num">
+                        <span>H</span>
+                        <input id="input-relay-rows" type="number" min="2" max="10" value="4" aria-label="Relay puzzle height">
+                      </label>
+                      <button id="btn-relay-add" class="btn btn-sm" type="button">+ Add</button>
+                    </div>
+                    <div class="btn-row" style="margin-top:0">
+                      <button id="btn-relay-clear" class="btn btn-sm" type="button">Clear</button>
+                      <button id="btn-relay-apply" class="btn btn-sm btn-primary" type="button">Apply Relay</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-strip card" aria-live="polite">
+            <div class="hud-item hud-time">
+              <span class="hud-label">Time</span>
+              <strong id="hud-time" class="mono">0.000</strong>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">STM</span>
+              <strong id="hud-stm" class="mono">0</strong>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">MTM</span>
+              <strong id="hud-mtm" class="mono">0</strong>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">TPS</span>
+              <strong id="hud-tps" class="mono">0.00</strong>
+            </div>
+          </div>
+
+          <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+          <div id="layer-bar" class="layer-bar card hidden" aria-live="polite">
+            <div class="layer-bar-info">
+              <strong id="layer-bar-scheme">Grids</strong>
+              <span id="layer-bar-label" class="badge mono">Layer 1/3</span>
+              <span id="layer-bar-desc" class="muted-text small-text"></span>
+            </div>
+            <div class="btn-row" style="margin-top:0">
+              <button id="layer-prev-btn" class="btn btn-sm" type="button">Prev <kbd>1</kbd></button>
+              <button id="layer-next-btn" class="btn btn-sm" type="button">Next <kbd>2</kbd></button>
+              <button id="layer-edit-btn" class="btn btn-sm" type="button">Edit Scheme</button>
+            </div>
+            <div id="block-focus-wrap" class="block-focus-row hidden">
+              <span class="control-label" style="min-width:auto">Focus</span>
+              <div id="block-focus-chips" class="chip-group" title="Click a block to focus (shade others); Shift+Click to toggle individual blocks"></div>
+            </div>
+          </div>
+
+          <div class="board-card card">
+            <div id="sim-board" class="board-mount"></div>
+            <div class="board-actions">
+              <button id="btn-scramble" class="btn btn-primary" type="button">Scramble <kbd>Space</kbd></button>
+              <button id="btn-retry" class="btn" type="button" title="Practice this exact scramble again (does not count toward stats)">Retry Same <kbd>R</kbd></button>
+              <button id="btn-hint" class="btn" type="button" title="Highlight the next recommended move (marks solve as assisted)">Hint <kbd>H</kbd></button>
+              <button id="btn-schemes-open" class="btn" type="button" title="Create or edit multi-layer color schemes (Grids, custom paint)">Color Schemes</button>
+              <button id="btn-undo" class="btn hidden" type="button" title="Undo last move (Custom mode)">Undo <kbd>Z</kbd></button>
+              <button id="btn-custom-open" class="btn hidden" type="button">Edit Scramble</button>
+              <button id="btn-share" class="btn" type="button">Share Link</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="sidebar-column">
+          <div class="card">
+            <div class="card-header">
+              <h2>Session Stats</h2>
+              <span id="sidebar-category-badge" class="badge mono">4×4 Standard</span>
+            </div>
+            <div class="session-bar">
+              <select id="session-select" class="select-sm session-select" aria-label="Active session"></select>
+              <button id="btn-session-new" class="btn btn-sm" type="button" title="Create a new session">+ New</button>
+              <button id="btn-session-rename" class="btn btn-sm" type="button" title="Rename active session">Rename</button>
+              <button id="btn-session-delete" class="btn btn-sm btn-danger" type="button" title="Delete active session">✕</button>
+            </div>
+            <div id="session-edit-row" class="session-edit-row hidden">
+              <input id="session-name-input" class="scheme-input" type="text" maxlength="40" placeholder="Session name" aria-label="Session name">
+              <button id="btn-session-save" class="btn btn-sm btn-primary" type="button">Save</button>
+              <button id="btn-session-cancel" class="btn btn-sm" type="button">Cancel</button>
+            </div>
+            <div id="stats-metric-tabs" class="stats-metric-bar" role="group" aria-label="Session stats metric">
+              <button class="chip-btn active" data-metric="time" type="button" aria-pressed="true">Timer</button>
+              <button class="chip-btn" data-metric="tps" type="button" aria-pressed="false">Turn Speed</button>
+              <button class="chip-btn" data-metric="moves" type="button" aria-pressed="false">Movecount</button>
+            </div>
+            <div id="sidebar-stats-grid" class="stats-grid">
+              <div class="stat-mini"><span class="label">Solves</span><strong id="st-count" class="mono">0</strong></div>
+              <div class="stat-mini"><span class="label" id="st-best-label">Best Time</span><strong id="st-best" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label">Mo3</span><strong id="st-mo3" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label">Ao5</span><strong id="st-ao5" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label">Ao12</span><strong id="st-ao12" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label">Ao50</span><strong id="st-ao50" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label">Ao100</span><strong id="st-ao100" class="mono"> — </strong></div>
+              <div class="stat-mini"><span class="label" id="st-mean-label">Mean Time</span><strong id="st-mean" class="mono"> — </strong></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Solver Assistant</h2>
+              <span id="solver-algo-badge" class="badge">IDA* + WD</span>
+            </div>
+            <p id="solver-assistant-status" class="muted-text">
+              Computes optimal solutions on up to 4×4 (Walking Distance) and constructive Fringe solutions on 5×5+.
+            </p>
+            <div class="btn-row">
+              <button id="btn-solve-current" class="btn btn-sm" type="button">Solve Current</button>
+              <button id="btn-solve-cancel" class="btn btn-sm btn-danger hidden" type="button">Cancel</button>
+              <button id="btn-open-last-replay" class="btn btn-sm" type="button">Last Replay</button>
+            </div>
+            <div id="solver-assistant-output" class="solver-output hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Recent Solves</h2>
+              <button id="btn-view-all-history" class="link-btn" type="button">View all →</button>
+            </div>
+            <div id="recent-solves-list" class="recent-list">
+              <p class="muted-text">No solves yet. Slide a tile to begin!</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== REPLAY TAB ==================== -->
+    <section id="tab-replay" class="tab-panel hidden" role="tabpanel">
+      <div id="replay-empty" class="card empty-card">
+        <h2>No solve selected</h2>
+        <p class="muted-text">Complete a solve in the Simulator or pick one from History to inspect move-by-move replay and compare with the optimal solver.</p>
+      </div>
+
+      <div id="replay-content" class="workbench-grid hidden">
+        <div class="primary-column">
+          <div class="card replay-header-card">
+            <div>
+              <h2 id="replay-meta-title">4×4 Standard</h2>
+              <p id="replay-meta-summary" class="muted-text mono"></p>
+            </div>
+            <div class="chip-group">
+              <button id="replay-track-user" class="chip-btn active" type="button">Your Solve</button>
+              <button id="replay-track-solver" class="chip-btn" type="button" disabled>Solver Solution</button>
+            </div>
+          </div>
+
+          <div class="board-card card">
+            <div id="replay-board" class="board-mount"></div>
+            <div class="replay-transport">
+              <div class="transport-buttons">
+                <button id="rp-first" class="btn btn-sm" type="button" title="Jump to start">|◀</button>
+                <button id="rp-prev" class="btn btn-sm" type="button" title="Step back">◀</button>
+                <button id="rp-play" class="btn btn-primary btn-sm" type="button">▶ Play</button>
+                <button id="rp-next" class="btn btn-sm" type="button" title="Step forward">▶</button>
+                <button id="rp-last" class="btn btn-sm" type="button" title="Jump to end">▶|</button>
+              </div>
+              <div class="transport-options">
+                <select id="rp-pace" class="select-sm" aria-label="Playback pace mode">
+                  <option value="realtime">Real-Time</option>
+                  <option value="fixed">Fixed Pace</option>
+                </select>
+                <select id="rp-speed" class="select-sm" aria-label="Playback speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                </select>
+              </div>
+            </div>
+            <div class="scrubber-wrap">
+              <input id="rp-scrubber" type="range" min="0" max="0" value="0" aria-label="Replay step scrubber">
+              <div id="rp-step-readout" class="muted-text mono small-text">Step 0/0</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="sidebar-column">
+          <div class="card">
+            <div class="card-header">
+              <h2>Reconstruction</h2>
+              <button id="rp-notation-toggle" class="btn btn-sm" type="button">Compressed (R3 U2)</button>
+            </div>
+            <div id="rp-notation-strip" class="notation-strip"></div>
+            <div class="btn-row">
+              <button id="rp-copy-recon" class="btn btn-sm" type="button">Copy Moves</button>
+              <button id="rp-copy-scramble" class="btn btn-sm" type="button">Copy State</button>
+              <button id="rp-copy-share" class="btn btn-sm" type="button">Share Link</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Solver Comparison</h2>
+              <button id="rp-compute-solver" class="btn btn-sm btn-primary" type="button">Compute Reference</button>
+            </div>
+            <p id="rp-solver-status" class="muted-text"></p>
+            <div id="rp-solver-metrics" class="stats-grid"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== HISTORY TAB ==================== -->
+    <section id="tab-history" class="tab-panel hidden" role="tabpanel">
+      <div class="card">
+        <div class="history-toolbar">
+          <div class="toolbar-left">
+            <label for="history-session-filter" class="control-label" style="min-width:auto">Session</label>
+            <select id="history-session-filter" class="select-sm"></select>
+            <label for="history-filter" class="control-label" style="min-width:auto">Category</label>
+            <select id="history-filter" class="select-sm"></select>
+          </div>
+          <div class="btn-row">
+            <button id="btn-export-json" class="btn btn-sm" type="button">Export JSON</button>
+            <label class="btn btn-sm file-label">
+              Import JSON
+              <input id="input-import-json" type="file" accept="application/json" hidden>
+            </label>
+            <button id="btn-clear-category" class="btn btn-sm btn-danger" type="button">Clear Shown</button>
+            <button id="btn-clear-all" class="btn btn-sm btn-danger" type="button">Clear All</button>
+          </div>
+        </div>
+
+        <div id="history-summary-grid" class="summary-grid"></div>
+
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Category</th>
+                <th>Time</th>
+                <th>STM</th>
+                <th>MTM</th>
+                <th>TPS</th>
+                <th>Opt Δ</th>
+                <th>Scramble</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SETTINGS TAB ==================== -->
+    <section id="tab-settings" class="tab-panel hidden" role="tabpanel">
+      <div class="settings-grid">
+        <div class="card">
+          <h2>Controls &amp; Input</h2>
+          <div class="setting-item">
+            <div>
+              <strong>Mouse Input Mode</strong>
+              <p class="muted-text small-text">Hover-to-slide enables high-TPS speedsliding without clicking.</p>
+            </div>
+            <select id="set-input-mode" class="select-sm">
+              <option value="hover">Hover-to-slide</option>
+              <option value="click">Click-to-slide</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Multi-Tile Slides</strong>
+              <p class="muted-text small-text">Allow sliding an entire row or column segment in one action.</p>
+            </div>
+            <input id="set-multi-tile" type="checkbox" class="toggle-switch">
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Keyboard Direction Mapping</strong>
+              <p class="muted-text small-text">Choose whether arrow keys move a tile or move the blank space.</p>
+            </div>
+            <select id="set-key-direction" class="select-sm">
+              <option value="tile">Move Tile (standard)</option>
+              <option value="blank">Move Blank</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Saved Scheme Keybinds</strong>
+              <p class="muted-text small-text">Click a button and press any key to rebind scheme cycling.</p>
+            </div>
+            <div class="btn-row" style="margin-top:0">
+              <button id="bind-prev-scheme" class="btn btn-sm mono keybind-btn" type="button" title="Previous saved scheme keybind">Prev: [</button>
+              <button id="bind-next-scheme" class="btn btn-sm mono keybind-btn" type="button" title="Next saved scheme keybind">Next: ]</button>
+              <button id="bind-reset-scheme" class="btn btn-sm" type="button" title="Reset to [ and ]">Reset</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>15s Inspection Countdown</strong>
+              <p class="muted-text small-text">Show an optional WCA-style countdown before the first move.</p>
+            </div>
+            <input id="set-inspection" type="checkbox" class="toggle-switch">
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Web Audio Cues</strong>
+              <p class="muted-text small-text">Play subtle clicks on slides and a chime on solve completion.</p>
+            </div>
+            <input id="set-sound" type="checkbox" class="toggle-switch">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Visuals &amp; Tile Scheme</h2>
+          <div class="setting-item">
+            <div>
+              <strong>Theme</strong>
+              <p class="muted-text small-text">Dark slate-navy workbench (default) or clean light mode.</p>
+            </div>
+            <select id="set-theme" class="select-sm">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Color Scheme</strong>
+              <p class="muted-text small-text">Speedsliding recognition palettes or custom image overlay.</p>
+            </div>
+            <div class="btn-row" style="margin-top:0">
+              <select id="set-color-scheme" class="select-sm">
+                <option value="fringe">Fringe (SlidySim Standard)</option>
+                <option value="fringe-layers">Fringe (L-Layers)</option>
+                <option value="rows">Rows (SlidySim Rainbow)</option>
+                <option value="columns">Columns (SlidySim Rainbow)</option>
+                <option value="diagonal">Diagonal Rainbow</option>
+                <option value="monochrome">Monochrome</option>
+                <option value="image">Custom Image</option>
+              </select>
+              <button id="set-edit-schemes" class="btn btn-sm" type="button">Edit / Create</button>
+              <button id="set-delete-scheme" class="btn btn-sm btn-danger hidden" type="button">Delete</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Number Font</strong>
+              <p class="muted-text small-text">Choose the typeface used for tile numbers.</p>
+            </div>
+            <select id="set-tile-font" class="select-sm">
+              <option value="sans">Sans-Serif (Default)</option>
+              <option value="mono">Monospace</option>
+              <option value="rounded">Rounded</option>
+              <option value="geometric">Geometric</option>
+              <option value="serif">Serif</option>
+              <option value="slab">Slab / Typewriter</option>
+              <option value="condensed">Condensed</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Number Size</strong>
+              <p class="muted-text small-text">Scale tile number font size relative to each tile.</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-tile-font-size" type="range" min="50" max="150" step="5" value="100" aria-label="Number size slider">
+              <span class="slider-num-box">
+                <input id="set-tile-font-size-num" class="slider-num-input mono" type="number" min="50" max="150" step="1" value="100" aria-label="Number size percent">
+                <span class="slider-unit mono small-text">%</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Number Base (<span id="set-base-puzzle-label" class="mono">4×4</span>)</strong>
+              <p class="muted-text small-text">Change the numeral base (2–36) for tile numbers on this puzzle size.</p>
+            </div>
+            <div class="slider-num-box">
+              <span class="slider-unit mono small-text">Base</span>
+              <input id="set-number-base-num" class="slider-num-input mono" type="number" min="2" max="36" step="1" value="10" aria-label="Number base (2 to 36)">
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Border Thickness</strong>
+              <p class="muted-text small-text">Adjust tile gridline thickness (0 px for borderless tiles).</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-border-width" type="range" min="0" max="6" step="1" value="1" aria-label="Border thickness slider">
+              <span class="slider-num-box">
+                <input id="set-border-width-num" class="slider-num-input mono" type="number" min="0" max="6" step="1" value="1" aria-label="Border thickness pixels">
+                <span class="slider-unit mono small-text">px</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Block Shading Darkness</strong>
+              <p class="muted-text small-text">Controls how strongly inactive Grids blocks are dimmed.</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-shade-opacity" type="range" min="20" max="85" step="5" value="65" aria-label="Block shading darkness slider">
+              <span class="slider-num-box">
+                <input id="set-shade-opacity-num" class="slider-num-input mono" type="number" min="20" max="85" step="1" value="65" aria-label="Block shading darkness percent">
+                <span class="slider-unit mono small-text">%</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Slide Animation Speed</strong>
+              <p class="muted-text small-text">0 ms gives instant zero-latency snapping; higher values animate smoothly.</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-slide-ms" type="range" min="0" max="120" step="5" value="0" aria-label="Slide animation speed slider">
+              <span class="slider-num-box">
+                <input id="set-slide-ms-num" class="slider-num-input mono" type="number" min="0" max="120" step="1" value="0" aria-label="Slide animation speed milliseconds">
+                <span class="slider-unit mono small-text">ms</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Show Numbers on Image Mode</strong>
+              <p class="muted-text small-text">Keep numbered corner badges visible when using a custom image.</p>
+            </div>
+            <input id="set-show-numbers" type="checkbox" class="toggle-switch">
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Custom Image Overlay</strong>
+              <p class="muted-text small-text">Upload any local image (stored in browser memory/storage only).</p>
+            </div>
+            <div class="btn-row">
+              <label class="btn btn-sm file-label">
+                Upload Image
+                <input id="set-custom-image" type="file" accept="image/*" hidden>
+              </label>
+              <button id="set-clear-image" class="btn btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Keyboard Shortcuts</h2>
+          <ul class="shortcut-list">
+            <li><kbd>Arrows</kbd> / <kbd>WASD</kbd> / <kbd>IJKL</kbd> — Slide tile</li>
+            <li><kbd>Hold Shift</kbd> — Pause turning in Hover-to-slide mode</li>
+            <li><kbd>3</kbd>–<kbd>9</kbd>, <kbd>0</kbd> — Switch puzzle size (3×3 to 9×9, 0 for 10×10)</li>
+            <li><kbd>1</kbd> / <kbd>2</kbd> — Previous / next color scheme layer (Grids mode)</li>
+            <li><kbd>-</kbd> / <kbd>=</kbd> — Cycle focused grid block (shades other blocks)</li>
+            <li><kbd id="shortcut-prev-scheme">[</kbd> / <kbd id="shortcut-next-scheme">]</kbd> — Previous / next saved color scheme</li>
+            <li><kbd>Space</kbd> — Generate new scramble</li>
+            <li><kbd>R</kbd> — Retry exact same scramble</li>
+            <li><kbd>H</kbd> — Request next solver hint (marks solve assisted)</li>
+            <li><kbd>Z</kbd> — Undo last move (Custom mode)</li>
+            <li><kbd>Esc</kbd> — Cancel active solver or close modal</li>
+          </ul>
+          <p class="muted-text small-text">
+            Notation uses tile-movement direction (<span class="mono">U</span>, <span class="mono">D</span>, <span class="mono">L</span>, <span class="mono">R</span>) with run-length grouping for multi-tile moves (e.g., <span class="mono">R3 U2 L</span>).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== CUSTOM SCRAMBLE DIALOG ==================== -->
+  <dialog id="custom-dialog" class="modal-dialog">
+    <div class="modal-inner">
+      <div class="card-header">
+        <h2>Custom Scramble Editor</h2>
+        <button id="custom-close-btn" class="btn btn-sm" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <p class="muted-text small-text">
+        Paste comma/space-separated tile numbers (<span class="mono">0</span> = blank), paste move notation, or click two tiles below to swap them.
+      </p>
+
+      <div class="custom-dialog-grid">
+        <div class="custom-preview-wrap">
+          <div id="custom-preview-grid" class="custom-preview-grid"></div>
+          <div class="parity-bar">
+            <span id="custom-parity-badge" class="badge badge-ok">Solvable</span>
+            <button id="custom-fix-parity" class="btn btn-sm hidden" type="button">Fix Parity</button>
+            <button id="custom-reset-solved" class="btn btn-sm" type="button">Reset Solved</button>
+          </div>
+        </div>
+
+        <div class="custom-forms">
+          <label class="form-field">
+            <span>State Numbers (<span id="custom-dim-label">4×4</span>)</span>
+            <textarea id="custom-state-input" class="mono" rows="3" placeholder="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0"></textarea>
+          </label>
+          <button id="custom-apply-state" class="btn btn-sm" type="button">Apply Numbers</button>
+
+          <label class="form-field">
+            <span>Or Apply Move Sequence from Solved</span>
+            <textarea id="custom-moves-input" class="mono" rows="2" placeholder="R3 U2 L D R U"></textarea>
+          </label>
+          <button id="custom-apply-moves" class="btn btn-sm" type="button">Apply Moves</button>
+          <p id="custom-error" class="error-text small-text hidden"></p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="custom-cancel-btn" class="btn" type="button">Cancel</button>
+        <button id="custom-load-btn" class="btn btn-primary" type="button">Load into Simulator</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== CUSTOM COLOR SCHEME DIALOG ==================== -->
+  <dialog id="scheme-dialog" class="modal-dialog scheme-dialog">
+    <div class="modal-inner">
+      <div class="card-header scheme-modal-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+            <h2>Custom Color Scheme &amp; Grids Editor</h2>
+            <span id="scheme-puzzle-badge" class="badge mono">4×4</span>
+          </div>
+          <p class="muted-text small-text" style="margin:0.1rem 0 0">
+            Top = outer <strong>Grids</strong>, bottom = inner <strong>Fringe</strong> · Switch layers with <kbd>1</kbd> / <kbd>2</kbd>
+          </p>
+        </div>
+        <button id="scheme-close-btn" class="btn btn-sm" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="scheme-editor-grid">
+        <!-- Column 1: Saved Schemes -->
+        <div class="scheme-col">
+          <div class="scheme-section-box scheme-saved-box">
+            <h3 id="scheme-saved-heading">Saved Schemes (4×4)</h3>
+            <p class="muted-text small-text" style="margin:0">Drag rows or use ↑ / ↓ to reorder.</p>
+            <div id="scheme-saved-list" class="saved-scheme-list"></div>
+            <div class="btn-row" style="margin-top:0">
+              <button id="scheme-tpl-auto" class="btn btn-sm btn-primary" type="button">Grids (Auto)</button>
+              <button id="scheme-tpl-2way" class="btn btn-sm" type="button">2-Way Grids</button>
+              <button id="scheme-tpl-block-fringe" class="btn btn-sm" type="button">Grids + Block Fringe</button>
+              <button id="scheme-tpl-paint" class="btn btn-sm" type="button">Paintable Custom</button>
+              <button id="scheme-new-blank" class="btn btn-sm" type="button">New Blank</button>
+            </div>
+            <div class="btn-row" style="margin-top:0">
+              <button id="scheme-export-json" class="btn btn-sm" type="button">Export JSON</button>
+              <label class="btn btn-sm file-label">
+                Import JSON
+                <input id="scheme-import-json" type="file" accept="application/json" hidden>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 2: Scheme Stack & Selected Layer -->
+        <div class="scheme-col">
+          <div class="scheme-section-box">
+            <h3>Scheme &amp; Layer Stack</h3>
+            <label class="form-field">
+              <span>Scheme Name</span>
+              <input id="scheme-name-input" class="scheme-input" type="text" maxlength="48" placeholder="Grids 8×8">
+            </label>
+            <div id="scheme-layer-stack" class="layer-stack"></div>
+            <div class="btn-row" style="margin-top:0">
+              <button id="scheme-add-layer" class="btn btn-sm" type="button">+ Add Layer</button>
+              <button id="scheme-remove-layer" class="btn btn-sm btn-danger" type="button">Remove</button>
+              <button id="scheme-move-up" class="btn btn-sm" type="button">↑ Up</button>
+              <button id="scheme-move-down" class="btn btn-sm" type="button">↓ Down</button>
+            </div>
+          </div>
+
+          <div class="scheme-section-box">
+            <h3>Selected Layer</h3>
+            <label class="inline-check">
+              <input id="layer-next-bar-check" type="checkbox" class="toggle-switch">
+              <span>Show preview strip on this layer</span>
+            </label>
+            <div class="layer-form-grid">
+              <label class="form-field">
+                <span>Structure</span>
+                <select id="layer-type-select" class="select-sm">
+                  <option value="row-grids">Row Grids</option>
+                  <option value="col-grids">Column Grids</option>
+                  <option value="fringe">Fringe (SlidySim)</option>
+                  <option value="fringe-layers">Fringe (L-Layers)</option>
+                  <option value="rows">Rows</option>
+                  <option value="columns">Columns</option>
+                  <option value="diagonal">Diagonal</option>
+                  <option value="mono">Mono (Solid)</option>
+                  <option value="custom-grid">Custom Paint</option>
+                </select>
+              </label>
+              <label id="layer-palette-wrap" class="form-field">
+                <span>Color Palette</span>
+                <select id="layer-palette-select" class="select-sm">
+                  <option value="rainbow-bright">Rainbow (bright)</option>
+                  <option value="rainbow">Rainbow</option>
+                  <option value="alternating">Alternating (2-color)</option>
+                  <option value="gradient">Gradient</option>
+                  <option value="custom">Custom Colors</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="layer-blocksize-wrap" class="layer-form-grid">
+              <label class="form-field">
+                <span>Block Width (W)</span>
+                <input id="layer-block-w" class="scheme-input mono" type="number" min="1" max="10" value="4">
+              </label>
+              <label class="form-field">
+                <span>Block Height (H)</span>
+                <input id="layer-block-h" class="scheme-input mono" type="number" min="1" max="10" value="4">
+              </label>
+            </div>
+
+            <label id="layer-blockscheme-wrap" class="form-field">
+              <span>Within-Block Scheme</span>
+              <select id="layer-blockscheme-select" class="select-sm">
+                <option value="solid">Solid (Uniform Block)</option>
+                <option value="fringe">Fringe (SlidySim)</option>
+                <option value="fringe-layers">Fringe (L-Layers)</option>
+                <option value="rows">Rows</option>
+                <option value="columns">Columns</option>
+                <option value="diagonal">Diagonal</option>
+                <option value="row-halves">Row Halves (Top / Bottom)</option>
+                <option value="col-halves">Column Halves (Left / Right)</option>
+                <option value="checker">Checkerboard</option>
+              </select>
+            </label>
+
+            <div id="layer-colors-wrap" class="color-pick-row hidden">
+              <label class="color-pick-label">
+                <span>Color 1</span>
+                <input id="layer-color-1" type="color" value="#e94949">
+                <input id="layer-color-1-hex" class="hex-input mono" type="text" maxlength="7" value="#e94949" aria-label="Color 1 hex">
+              </label>
+              <label id="layer-color-2-wrap" class="color-pick-label">
+                <span>Color 2</span>
+                <input id="layer-color-2" type="color" value="#60a5fa">
+                <input id="layer-color-2-hex" class="hex-input mono" type="text" maxlength="7" value="#60a5fa" aria-label="Color 2 hex">
+              </label>
+            </div>
+
+            <div id="layer-custom-list-wrap" class="custom-colors-wrap hidden">
+              <div class="card-header" style="margin-bottom:0.25rem">
+                <span class="small-text" style="font-weight:600">Layer Colors (Picker &amp; Hex)</span>
+                <div class="btn-row" style="margin-top:0">
+                  <button id="layer-custom-add" class="btn btn-sm" type="button">+ Color</button>
+                  <button id="layer-custom-match" class="btn btn-sm" type="button" title="Match number of colors to this layer's bands">Match Bands</button>
+                </div>
+              </div>
+              <div id="layer-custom-pickers" class="custom-color-pickers"></div>
+              <input id="layer-custom-list-input" class="scheme-input mono" type="text" placeholder="#e94949, #e9e949, #49e949, #4949e9" aria-label="Custom hex color list">
+            </div>
+
+            <div id="layer-shade-wrap" class="hidden">
+              <div class="card-header" style="margin-bottom:0.25rem">
+                <span class="small-text" style="font-weight:600">Shade Blocks (Saved Mask)</span>
+                <div class="btn-row" style="margin-top:0">
+                  <button id="layer-shade-clear" class="btn btn-sm" type="button">Clear</button>
+                  <button id="layer-shade-invert" class="btn btn-sm" type="button">Invert</button>
+                </div>
+              </div>
+              <div id="layer-shade-grid" class="shade-block-grid"></div>
+            </div>
+
+            <div id="layer-paint-wrap" class="hidden">
+              <div class="color-pick-row">
+                <span class="small-text">Brush:</span>
+                <div id="layer-paint-swatches" class="paint-swatch-row"></div>
+                <input id="layer-paint-picker" type="color" value="#e94949" title="Custom brush color">
+                <input id="layer-paint-hex" class="hex-input mono" type="text" maxlength="7" value="#e94949" aria-label="Brush color hex">
+                <button id="layer-fill-fringe" class="btn btn-sm" type="button">Fill from Fringe</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Live Preview -->
+        <div class="scheme-col">
+          <div class="scheme-section-box scheme-preview-box">
+            <div class="card-header" style="margin-bottom:0">
+              <h3>Live Preview</h3>
+              <div id="scheme-preview-layers" class="chip-group"></div>
+            </div>
+            <p id="scheme-preview-hint" class="muted-text small-text" style="margin:0"></p>
+            <div id="scheme-preview-grid" class="scheme-preview-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer modal-footer-split">
+        <button id="scheme-delete-btn" class="btn btn-danger" type="button">Delete Scheme</button>
+        <div class="btn-row" style="margin-top:0">
+          <button id="scheme-cancel-btn" class="btn" type="button">Close</button>
+          <button id="scheme-save-btn" class="btn" type="button">Save Scheme</button>
+          <button id="scheme-save-activate-btn" class="btn btn-primary" type="button">Save &amp; Activate</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
