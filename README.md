@@ -89,4 +89,4 @@ To enable deployment on GitHub:
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE) © 2026 ycube26.
