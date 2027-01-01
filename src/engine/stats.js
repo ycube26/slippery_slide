@@ -12,7 +12,8 @@ export function getCategoryKey(
   drillType,
   marathonCount = 5,
   relayPreset = '2-4',
-  customRelayStages = null
+  customRelayStages = null,
+  relayReverse = false
 ) {
   if (mode === 'drill') {
     return `${cols}x${rows}:drill:${drillType || 'fringe'}`;
@@ -21,15 +22,46 @@ export function getCategoryKey(
     return `${cols}x${rows}:marathon:${marathonCount}`;
   }
   if (mode === 'relay') {
-    if (relayPreset === 'custom' && Array.isArray(customRelayStages) && customRelayStages.length > 0) {
+    const isDynamicRelay =
+      relayPreset === 'custom' ||
+      relayPreset === 'nxn' ||
+      relayPreset === 'height' ||
+      relayPreset === 'width';
+    if (isDynamicRelay && Array.isArray(customRelayStages) && customRelayStages.length > 0) {
       return `relay:custom:${customRelayStages.map(([c, r]) => `${c}x${r}`).join(',')}`;
     }
-    return `relay:${relayPreset}`;
+    return relayReverse ? `relay:${relayPreset}:rev` : `relay:${relayPreset}`;
   }
   if (mode === 'custom') {
     return `${cols}x${rows}:custom`;
   }
   return `${cols}x${rows}:standard`;
+}
+
+function isConsecutiveRelaySequence(pairs) {
+  if (!Array.isArray(pairs) || pairs.length < 2) return false;
+  const dc0 = pairs[1][0] - pairs[0][0];
+  const dr0 = pairs[1][1] - pairs[0][1];
+  const isNxn =
+    Math.abs(dc0) === 1 &&
+    dc0 === dr0 &&
+    pairs.every(([c, r]) => c === r) &&
+    pairs.every(([c], i) => i === 0 || c - pairs[i - 1][0] === dc0);
+  if (isNxn) return true;
+
+  const isFixedHeight =
+    Math.abs(dc0) === 1 &&
+    dr0 === 0 &&
+    pairs.every(([, r]) => r === pairs[0][1]) &&
+    pairs.every(([c], i) => i === 0 || c - pairs[i - 1][0] === dc0);
+  if (isFixedHeight) return true;
+
+  const isFixedWidth =
+    dc0 === 0 &&
+    Math.abs(dr0) === 1 &&
+    pairs.every(([c]) => c === pairs[0][0]) &&
+    pairs.every(([, r], i) => i === 0 || r - pairs[i - 1][1] === dr0);
+  return isFixedWidth;
 }
 
 /**
@@ -40,13 +72,32 @@ export function formatCategoryLabel(key) {
   const parts = key.split(':');
   if (parts[0] === 'relay') {
     if (parts[1] === 'custom' && parts[2]) {
-      const stages = parts[2].split(',').filter(Boolean).map((s) => s.replace('x', '×'));
+      const rawStages = parts[2].split(',').filter(Boolean);
+      const pairs = rawStages.map((s) => {
+        const m = /^(\d+)x(\d+)$/.exec(s);
+        return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null;
+      });
+      if (pairs.length >= 2 && pairs.every(Boolean) && isConsecutiveRelaySequence(pairs)) {
+        const first = pairs[0];
+        const last = pairs[pairs.length - 1];
+        return `Relay ${first[0]}×${first[1]} → ${last[0]}×${last[1]}`;
+      }
+      const stages = rawStages.map((s) => s.replace('x', '×'));
       if (stages.length <= 4) {
         return `Relay ${stages.join(' → ')}`;
       }
       return `Relay ${stages[0]} → … → ${stages[stages.length - 1]} (${stages.length})`;
     }
-    return `Relay ${parts[1] || ''}`.trim();
+    const presetMatch = /^(\d+)-(\d+)$/.exec(parts[1] || '');
+    if (presetMatch) {
+      const a = presetMatch[1];
+      const b = presetMatch[2];
+      if (parts[2] === 'rev') {
+        return `Relay ${b}×${b} → ${a}×${a}`;
+      }
+      return `Relay ${a}×${a} → ${b}×${b}`;
+    }
+    return `Relay ${parts[1] || ''}${parts[2] === 'rev' ? ' (Rev)' : ''}`.trim();
   }
   const size = parts[0].replace('x', '×');
   if (parts[1] === 'standard') return `${size} Standard`;
@@ -62,6 +113,8 @@ export function formatCategoryLabel(key) {
   }
   return key;
 }
+
+export const getCategoryLabel = formatCategoryLabel;
 
 /**
  * Calculate WCA-style trimmed average on the last `windowSize` values.

@@ -1,3 +1,4 @@
+import { createSchemeTemplate } from '../src/engine/colors.js';
 import { createSolvedBoard } from '../src/engine/puzzle.js';
 import {
   calculateMean,
@@ -8,14 +9,22 @@ import {
   formatTime,
   formatTPS,
   getCategoryKey,
+  getCategoryLabel,
 } from '../src/engine/stats.js';
 import {
   createSessionRecord,
   encodeChallengeURL,
   exportSessionJSON,
+  generateRelayStages,
+  getDefaultSettings,
+  loadStore,
   parseChallengeParams,
   parseImportJSON,
+  parseRelayRange,
+  sanitizeCustomFonts,
   sanitizeRelayStages,
+  sanitizeVisualTimeline,
+  saveStore,
 } from '../src/engine/storage.js';
 import { assert, assertClose, assertDeepEqual, assertEqual, describe, test } from './harness.mjs';
 
@@ -199,7 +208,80 @@ describe('Storage — Shareable Challenge URLs', () => {
     const r6Key = getCategoryKey(4, 4, 'relay', null, 5, 'custom', [
       [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
     ]);
-    assertEqual(formatCategoryLabel(r6Key), 'Relay 2×2 → … → 7×7 (6)');
+    assertEqual(formatCategoryLabel(r6Key), 'Relay 2×2 → 7×7');
+    assertEqual(getCategoryLabel(r6Key), 'Relay 2×2 → 7×7');
+
+    // Non-consecutive custom relay with > 4 stages uses ellipsis summary
+    const rNonConsec = getCategoryKey(4, 4, 'relay', null, 5, 'custom', [
+      [2, 2], [3, 4], [4, 4], [5, 3], [6, 6], [7, 5],
+    ]);
+    assertEqual(formatCategoryLabel(rNonConsec), 'Relay 2×2 → … → 7×5 (6)');
+
+    // Forward & reversed built-in presets and dynamic relay modes (nxn, height, width)
+    assertEqual(getCategoryKey(4, 4, 'relay', null, 5, '2-4', null, false), 'relay:2-4');
+    assertEqual(formatCategoryLabel('relay:2-4'), 'Relay 2×2 → 4×4');
+    assertEqual(getCategoryKey(4, 4, 'relay', null, 5, '2-4', null, true), 'relay:2-4:rev');
+    assertEqual(formatCategoryLabel('relay:2-4:rev'), 'Relay 4×4 → 2×2');
+
+    const nxnRevKey = getCategoryKey(4, 4, 'relay', null, 5, 'nxn', [[6, 6], [5, 5], [4, 4], [3, 3], [2, 2]], true);
+    assertEqual(nxnRevKey, 'relay:custom:6x6,5x5,4x4,3x3,2x2');
+    assertEqual(formatCategoryLabel(nxnRevKey), 'Relay 6×6 → 2×2');
+
+    const hKey = getCategoryKey(4, 4, 'relay', null, 5, 'height', [[2, 6], [3, 6], [4, 6], [5, 6], [6, 6]], false);
+    assertEqual(hKey, 'relay:custom:2x6,3x6,4x6,5x6,6x6');
+    assertEqual(formatCategoryLabel(hKey), 'Relay 2×6 → 6×6');
+
+    const wKey = getCategoryKey(4, 4, 'relay', null, 5, 'width', [[6, 2], [6, 3], [6, 4], [6, 5], [6, 6]], false);
+    assertEqual(wKey, 'relay:custom:6x2,6x3,6x4,6x5,6x6');
+    assertEqual(formatCategoryLabel(wKey), 'Relay 6×2 → 6×6');
+  });
+
+  test('parseRelayRange and generateRelayStages support nxn, height, width, descending, reverse, and clamping', () => {
+    assertDeepEqual(parseRelayRange('2-6'), { ok: true, start: 2, end: 6, values: [2, 3, 4, 5, 6] });
+    assertDeepEqual(parseRelayRange('2–6'), { ok: true, start: 2, end: 6, values: [2, 3, 4, 5, 6] });
+    assertDeepEqual(parseRelayRange('2..6'), { ok: true, start: 2, end: 6, values: [2, 3, 4, 5, 6] });
+    assertDeepEqual(parseRelayRange('2 to 6'), { ok: true, start: 2, end: 6, values: [2, 3, 4, 5, 6] });
+    assertDeepEqual(parseRelayRange('6-2'), { ok: true, start: 6, end: 2, values: [6, 5, 4, 3, 2] });
+    assertDeepEqual(parseRelayRange('1-12'), { ok: true, start: 2, end: 10, values: [2, 3, 4, 5, 6, 7, 8, 9, 10] });
+    assertEqual(parseRelayRange('4-4').ok, false);
+    assertEqual(parseRelayRange('1-1').ok, false);
+    assertEqual(parseRelayRange('bad').ok, false);
+    assertEqual(parseRelayRange(null).ok, false);
+
+    assertDeepEqual(generateRelayStages({ type: 'nxn', range: '2-5' }), {
+      ok: true,
+      stages: [[2, 2], [3, 3], [4, 4], [5, 5]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'nxn', range: '2-5', reverse: true }), {
+      ok: true,
+      stages: [[5, 5], [4, 4], [3, 3], [2, 2]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'height', range: '2-4', fixedSize: 6 }), {
+      ok: true,
+      stages: [[2, 6], [3, 6], [4, 6]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'height', range: '2-4', fixedSize: 99, reverse: true }), {
+      ok: true,
+      stages: [[4, 10], [3, 10], [2, 10]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'width', range: '2-4', fixedSize: 6 }), {
+      ok: true,
+      stages: [[6, 2], [6, 3], [6, 4]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'width', range: '4-2', fixedSize: 1 }), {
+      ok: true,
+      stages: [[2, 4], [2, 3], [2, 2]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'presets', preset: '2-4', reverse: true }), {
+      ok: true,
+      stages: [[4, 4], [3, 3], [2, 2]],
+    });
+    assertDeepEqual(generateRelayStages({ type: 'custom', customStages: [[2, 2], [3, 4], [5, 5]], reverse: true }), {
+      ok: true,
+      stages: [[5, 5], [3, 4], [2, 2]],
+    });
+    assertEqual(generateRelayStages({ type: 'nxn', range: 'bad' }).ok, false);
+    assertEqual(generateRelayStages({ type: 'unknown' }).ok, false);
   });
 
   test('sanitizes custom relay stages and round-trips marathon/relay settings in JSON', () => {
@@ -232,5 +314,300 @@ describe('Storage — Shareable Challenge URLs', () => {
     assertEqual(parsed.settings.tileFontSize, 135);
     assertDeepEqual(parsed.settings.numberBaseByPuzzle, { '4x4': 16, '3x3': 2 });
     assertEqual(parsed.settings.borderWidth, 0);
+  });
+
+  test('sanitizes customFonts, font styles, boardSize, and visualTimeline across JSON and store persistence', () => {
+    const defaults = getDefaultSettings();
+    assertDeepEqual(defaults.customFonts, []);
+    assertEqual(defaults.tileFontBold, true);
+    assertEqual(defaults.tileFontItalic, false);
+    assertEqual(defaults.tileFontUnderline, false);
+    assertEqual(defaults.boardSize, 480);
+    assertEqual(defaults.relayReverse, false);
+    assertEqual(defaults.relayNxnRange, '2-6');
+    assertEqual(defaults.relayHeightRange, '2-6');
+    assertEqual(defaults.relayHeightFixed, 6);
+    assertEqual(defaults.relayWidthRange, '2-6');
+    assertEqual(defaults.relayWidthFixed, 6);
+    assertEqual(defaults.gridsAutoFocus, false);
+    assertDeepEqual(defaults.gridsFocusSourceByPuzzle, {});
+
+    // sanitizeCustomFonts validation, deduplication, and cap
+    const validFontA = {
+      id: 'font-1',
+      name: '  Arcade Sans \n',
+      family: 'CustomFont_1";bad{}',
+      dataUrl: 'data:font/woff2;base64,d09GMgABAAAAAA==',
+    };
+    const validFontB = {
+      id: 'font-2',
+      name: 'Octet Font',
+      family: 'CustomFont_2',
+      dataUrl: 'data:application/octet-stream;base64,AAEAAA==',
+    };
+    const cleanedFonts = sanitizeCustomFonts([
+      validFontA,
+      { ...validFontA, name: 'Duplicate ID' },
+      validFontB,
+      { id: 'bad-mime', name: 'Bad', family: 'Bad', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=' },
+      { id: 'bad-url', name: 'Bad2', family: 'Bad2', dataUrl: 'https://evil.example/font.woff2' },
+      { id: 'too-big', name: 'Huge', family: 'Huge', dataUrl: `data:font/ttf;base64,${'A'.repeat(2_800_010)}` },
+    ]);
+    assertEqual(cleanedFonts.length, 2);
+    assertEqual(cleanedFonts[0].id, 'font-1');
+    assertEqual(cleanedFonts[0].name, 'Arcade Sans');
+    assertEqual(cleanedFonts[0].family, 'CustomFont_1bad');
+    assertEqual(cleanedFonts[1].id, 'font-2');
+
+    const manyFonts = Array.from({ length: 25 }, (_, i) => ({
+      id: `f-${i}`,
+      name: `Font ${i}`,
+      family: `CustomFont_${i}`,
+      dataUrl: 'data:font/ttf;base64,AAEAAA==',
+    }));
+    assertEqual(sanitizeCustomFonts(manyFonts).length, 20);
+
+    // sanitizeVisualTimeline validation, sorting, and cap
+    assertEqual(sanitizeVisualTimeline(null), null);
+    assertEqual(sanitizeVisualTimeline([]), null);
+    assertEqual(sanitizeVisualTimeline([{ moveIndex: -1, scheme: 'fringe' }]), null);
+
+    const grids = createSchemeTemplate('grids-auto', 8, 8);
+    const cleanedTimeline = sanitizeVisualTimeline([
+      {
+        moveIndex: 12,
+        scheme: `custom:${grids.id}`,
+        customScheme: grids,
+        layerIndex: 1,
+        shadedBlocks: [3, 1, 3, -5],
+        shadeOpacity: 1.5,
+        shadingBlockLayer: { type: 'col-grids', blockW: 4, blockH: 15 },
+      },
+      { moveIndex: 0, scheme: 'fringe', customScheme: null, layerIndex: 0, shadedBlocks: null, shadeOpacity: 0.65, shadingBlockLayer: { type: 'invalid', blockW: 2, blockH: 2 } },
+      { moveIndex: 6, scheme: `custom:${grids.id}`, customScheme: grids, layerIndex: 0, shadedBlocks: [], shadeOpacity: -0.2 },
+    ]);
+    assertEqual(cleanedTimeline.length, 3);
+    assertEqual(cleanedTimeline[0].moveIndex, 0);
+    assertEqual(cleanedTimeline[0].shadedBlocks, null);
+    assertEqual(cleanedTimeline[0].shadingBlockLayer, null);
+    assertEqual(cleanedTimeline[1].moveIndex, 6);
+    assertDeepEqual(cleanedTimeline[1].shadedBlocks, []);
+    assertEqual(cleanedTimeline[1].shadeOpacity, 0);
+    assertEqual(cleanedTimeline[1].shadingBlockLayer, null);
+    assertEqual(cleanedTimeline[2].moveIndex, 12);
+    assertDeepEqual(cleanedTimeline[2].shadedBlocks, [1, 3]);
+    assertEqual(cleanedTimeline[2].shadeOpacity, 1);
+    assertDeepEqual(cleanedTimeline[2].shadingBlockLayer, { type: 'col-grids', blockW: 4, blockH: 10 });
+
+    const hugeTimeline = Array.from({ length: 550 }, (_, i) => ({ moveIndex: i, scheme: 'fringe' }));
+    assertEqual(sanitizeVisualTimeline(hugeTimeline).length, 500);
+
+    // Round-trip through exportSessionJSON / parseImportJSON
+    const sess = createSessionRecord('Timeline Test');
+    const exported = exportSessionJSON({
+      settings: {
+        ...defaults,
+        customFonts: [validFontA],
+        tileFont: 'custom:font-1',
+        tileFontBold: false,
+        tileFontItalic: true,
+        tileFontUnderline: true,
+        boardSize: 640,
+        relayReverse: true,
+        relayNxnRange: '3-7',
+        relayHeightRange: '2-5',
+        relayHeightFixed: 5,
+        relayWidthRange: '2-4',
+        relayWidthFixed: 7,
+        gridsAutoFocus: true,
+        gridsFocusSourceByPuzzle: { '8x8': 'scheme-1:0', '4x4': 'auto', 'bad': 'auto', '5x5': 'malformed' },
+      },
+      sessions: [sess],
+      activeSessionId: sess.id,
+      solves: [
+        {
+          id: 'solve-with-tl',
+          sessionId: sess.id,
+          cols: 8,
+          rows: 8,
+          timeMs: 42000,
+          stm: 320,
+          mtm: 200,
+          visualTimeline: cleanedTimeline,
+        },
+        {
+          id: 'solve-legacy',
+          sessionId: sess.id,
+          cols: 4,
+          rows: 4,
+          timeMs: 8500,
+          stm: 64,
+          mtm: 42,
+        },
+      ],
+    });
+    const imported = parseImportJSON(exported);
+    assertEqual(imported.ok, true);
+    assertEqual(imported.settings.customFonts.length, 1);
+    assertEqual(imported.settings.customFonts[0].id, 'font-1');
+    assertEqual(imported.settings.tileFontBold, false);
+    assertEqual(imported.settings.tileFontItalic, true);
+    assertEqual(imported.settings.tileFontUnderline, true);
+    assertEqual(imported.settings.boardSize, 640);
+    assertEqual(imported.settings.relayReverse, true);
+    assertEqual(imported.settings.relayNxnRange, '3-7');
+    assertEqual(imported.settings.relayHeightRange, '2-5');
+    assertEqual(imported.settings.relayHeightFixed, 5);
+    assertEqual(imported.settings.relayWidthRange, '2-4');
+    assertEqual(imported.settings.relayWidthFixed, 7);
+    assertEqual(imported.settings.gridsAutoFocus, true);
+    assertDeepEqual(imported.settings.gridsFocusSourceByPuzzle, { '8x8': 'scheme-1:0', '4x4': 'auto' });
+    assertEqual(imported.solves.length, 2);
+    assertEqual(imported.solves[0].visualTimeline.length, 3);
+    assertDeepEqual(imported.solves[0].visualTimeline[2].shadedBlocks, [1, 3]);
+    assertDeepEqual(imported.solves[0].visualTimeline[2].shadingBlockLayer, { type: 'col-grids', blockW: 4, blockH: 10 });
+    assertEqual('visualTimeline' in imported.solves[1], false, 'legacy solve without visualTimeline stays clean');
+
+    // Clamp out-of-range boardSize and invalid booleans on import
+    const noisyImport = parseImportJSON(JSON.stringify({
+      settings: {
+        customFonts: [{ id: 'bad', name: 'x', family: 'x', dataUrl: 'data:text/plain;base64,QQ==' }],
+        tileFontBold: 'yes',
+        tileFontItalic: 1,
+        tileFontUnderline: null,
+        boardSize: 1200,
+      },
+      solves: [],
+    }));
+    assertEqual(noisyImport.ok, true);
+    assertDeepEqual(noisyImport.settings.customFonts, []);
+    assertEqual(noisyImport.settings.tileFontBold, true);
+    assertEqual(noisyImport.settings.tileFontItalic, false);
+    assertEqual(noisyImport.settings.tileFontUnderline, false);
+    assertEqual(noisyImport.settings.boardSize, 840);
+
+    // Round-trip through saveStore / loadStore with an in-memory localStorage shim
+    const prevStorage = globalThis.localStorage;
+    const mem = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+      removeItem: (k) => mem.delete(k),
+    };
+    try {
+      const saved = saveStore({
+        settings: {
+          ...defaults,
+          customFonts: [validFontB],
+          tileFontBold: false,
+          tileFontItalic: true,
+          tileFontUnderline: true,
+          boardSize: 150, // should clamp to 240 on load
+          relayReverse: true,
+          relayNxnRange: 'bad',
+          relayHeightRange: '2-8',
+          relayHeightFixed: 99, // clamps to 10
+          relayWidthRange: '5-2',
+          relayWidthFixed: 1, // clamps to 2
+          gridsAutoFocus: true,
+          gridsFocusSourceByPuzzle: { '4x4': 's1:1', '3x3': 'auto' },
+        },
+        sessions: [sess],
+        activeSessionId: sess.id,
+        solves: [
+          { id: 's-tl', sessionId: sess.id, cols: 8, rows: 8, timeMs: 30000, stm: 210, mtm: 150, visualTimeline: cleanedTimeline },
+          { id: 's-old', sessionId: sess.id, cols: 4, rows: 4, timeMs: 9000, stm: 70, mtm: 45 },
+        ],
+      });
+      assertEqual(saved, true);
+      const loaded = loadStore();
+      assertEqual(loaded.settings.customFonts.length, 1);
+      assertEqual(loaded.settings.customFonts[0].id, 'font-2');
+      assertEqual(loaded.settings.tileFontBold, false);
+      assertEqual(loaded.settings.tileFontItalic, true);
+      assertEqual(loaded.settings.tileFontUnderline, true);
+      assertEqual(loaded.settings.boardSize, 240);
+      assertEqual(loaded.settings.relayReverse, true);
+      assertEqual(loaded.settings.relayNxnRange, '2-6');
+      assertEqual(loaded.settings.relayHeightRange, '2-8');
+      assertEqual(loaded.settings.relayHeightFixed, 10);
+      assertEqual(loaded.settings.relayWidthRange, '5-2');
+      assertEqual(loaded.settings.relayWidthFixed, 2);
+      assertEqual(loaded.settings.gridsAutoFocus, true);
+      assertDeepEqual(loaded.settings.gridsFocusSourceByPuzzle, { '4x4': 's1:1', '3x3': 'auto' });
+      assertEqual(loaded.solves[0].visualTimeline.length, 3);
+      assertDeepEqual(loaded.solves[0].visualTimeline[2].shadingBlockLayer, { type: 'col-grids', blockW: 4, blockH: 10 });
+      assertEqual('visualTimeline' in loaded.solves[1], false);
+    } finally {
+      if (prevStorage === undefined) {
+        delete globalThis.localStorage;
+      } else {
+        globalThis.localStorage = prevStorage;
+      }
+    }
+  });
+
+  test('sanitizes and round-trips secBarBorderWidth across defaults, JSON import/export, and store persistence', () => {
+    const defaults = getDefaultSettings();
+    assertEqual(defaults.secBarBorderWidth, 1);
+
+    // Valid 0 is preserved through export/import JSON
+    const exportedZero = exportSessionJSON({
+      settings: { ...defaults, secBarBorderWidth: 0 },
+      sessions: [createSessionRecord('Strip Border')],
+      activeSessionId: 'session-default',
+      solves: [],
+    });
+    const parsedZero = parseImportJSON(exportedZero);
+    assertEqual(parsedZero.ok, true);
+    assertEqual(parsedZero.settings.secBarBorderWidth, 0);
+
+    // Valid 3 round-trips cleanly
+    const exportedThree = exportSessionJSON({
+      settings: { ...defaults, secBarBorderWidth: 3 },
+      sessions: [createSessionRecord('Strip Border')],
+      activeSessionId: 'session-default',
+      solves: [],
+    });
+    assertEqual(parseImportJSON(exportedThree).settings.secBarBorderWidth, 3);
+
+    // Clamping and invalid string fallback on JSON import
+    const clampHigh = parseImportJSON(JSON.stringify({ settings: { secBarBorderWidth: 9 }, solves: [] }));
+    assertEqual(clampHigh.settings.secBarBorderWidth, 4);
+
+    const clampLow = parseImportJSON(JSON.stringify({ settings: { secBarBorderWidth: -2 }, solves: [] }));
+    assertEqual(clampLow.settings.secBarBorderWidth, 0);
+
+    const invalidStr = parseImportJSON(JSON.stringify({ settings: { secBarBorderWidth: 'thick' }, solves: [] }));
+    assertEqual(invalidStr.settings.secBarBorderWidth, 1);
+
+    // loadStore / saveStore sanitization and persistence
+    const prevStorage = globalThis.localStorage;
+    const mem = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+      removeItem: (k) => mem.delete(k),
+    };
+    try {
+      const sess = createSessionRecord('Strip Store');
+      saveStore({ settings: { ...defaults, secBarBorderWidth: 0 }, sessions: [sess], activeSessionId: sess.id, solves: [] });
+      assertEqual(loadStore().settings.secBarBorderWidth, 0);
+
+      saveStore({ settings: { ...defaults, secBarBorderWidth: 9 }, sessions: [sess], activeSessionId: sess.id, solves: [] });
+      assertEqual(loadStore().settings.secBarBorderWidth, 4);
+
+      saveStore({ settings: { ...defaults, secBarBorderWidth: -2 }, sessions: [sess], activeSessionId: sess.id, solves: [] });
+      assertEqual(loadStore().settings.secBarBorderWidth, 0);
+
+      saveStore({ settings: { ...defaults, secBarBorderWidth: 'bad' }, sessions: [sess], activeSessionId: sess.id, solves: [] });
+      assertEqual(loadStore().settings.secBarBorderWidth, 1);
+    } finally {
+      if (prevStorage === undefined) {
+        delete globalThis.localStorage;
+      } else {
+        globalThis.localStorage = prevStorage;
+      }
+    }
   });
 });

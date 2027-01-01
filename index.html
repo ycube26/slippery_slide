@@ -22,21 +22,21 @@
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="15 puzzle logo">
             <rect width="37" height="37" fill="#000000"/>
-            <rect x="1" y="1" width="8" height="8" fill="#e94949"/>
-            <rect x="10" y="1" width="8" height="8" fill="#e94949"/>
-            <rect x="19" y="1" width="8" height="8" fill="#e94949"/>
-            <rect x="28" y="1" width="8" height="8" fill="#e94949"/>
-            <rect x="1" y="10" width="8" height="8" fill="#e9e949"/>
-            <rect x="10" y="10" width="8" height="8" fill="#49e949"/>
-            <rect x="19" y="10" width="8" height="8" fill="#49e949"/>
-            <rect x="28" y="10" width="8" height="8" fill="#49e949"/>
-            <rect x="1" y="19" width="8" height="8" fill="#e9e949"/>
-            <rect x="10" y="19" width="8" height="8" fill="#49e9e9"/>
-            <rect x="19" y="19" width="8" height="8" fill="#4949e9"/>
-            <rect x="28" y="19" width="8" height="8" fill="#4949e9"/>
-            <rect x="1" y="28" width="8" height="8" fill="#e9e949"/>
-            <rect x="10" y="28" width="8" height="8" fill="#49e9e9"/>
-            <rect x="19" y="28" width="8" height="8" fill="#e949e9"/>
+            <rect x="1" y="1" width="8" height="8" fill="#ff5d5d"/>
+            <rect x="10" y="1" width="8" height="8" fill="#ff5d5d"/>
+            <rect x="19" y="1" width="8" height="8" fill="#ff5d5d"/>
+            <rect x="28" y="1" width="8" height="8" fill="#ff5d5d"/>
+            <rect x="1" y="10" width="8" height="8" fill="#fff04a"/>
+            <rect x="10" y="10" width="8" height="8" fill="#76ff5b"/>
+            <rect x="19" y="10" width="8" height="8" fill="#76ff5b"/>
+            <rect x="28" y="10" width="8" height="8" fill="#76ff5b"/>
+            <rect x="1" y="19" width="8" height="8" fill="#fff04a"/>
+            <rect x="10" y="19" width="8" height="8" fill="#75ffdc"/>
+            <rect x="19" y="19" width="8" height="8" fill="#84adff"/>
+            <rect x="28" y="19" width="8" height="8" fill="#84adff"/>
+            <rect x="1" y="28" width="8" height="8" fill="#fff04a"/>
+            <rect x="10" y="28" width="8" height="8" fill="#75ffdc"/>
+            <rect x="19" y="28" width="8" height="8" fill="#c97eff"/>
             <rect x="28" y="28" width="8" height="8" fill="#121212"/>
           </svg>
         </div>
@@ -141,12 +141,67 @@
             <div id="relay-subrow" class="control-row hidden">
               <span class="control-label">Relay</span>
               <div class="relay-controls">
-                <div class="chip-group" id="relay-chips">
-                  <button class="chip-btn active" data-relay="2-4" type="button">2×2 → 4×4</button>
-                  <button class="chip-btn" data-relay="2-5" type="button">2×2 → 5×5</button>
-                  <button class="chip-btn" data-relay="3-5" type="button">3×3 → 5×5</button>
-                  <button class="chip-btn" data-relay="custom" type="button">Custom</button>
+                <div class="relay-tabs-row">
+                  <div class="chip-group" id="relay-chips" role="group" aria-label="Relay types and presets">
+                    <button class="chip-btn active" data-relay="2-4" type="button">2×2 → 4×4</button>
+                    <button class="chip-btn" data-relay="2-5" type="button">2×2 → 5×5</button>
+                    <button class="chip-btn" data-relay="3-5" type="button">3×3 → 5×5</button>
+                    <button class="chip-btn" data-relay="nxn" type="button">N×N</button>
+                    <button class="chip-btn" data-relay="height" type="button">Height</button>
+                    <button class="chip-btn" data-relay="width" type="button">Width</button>
+                    <button class="chip-btn" data-relay="custom" type="button">Custom</button>
+                  </div>
+                  <button id="btn-relay-reverse" class="chip-btn relay-reverse-btn" type="button" aria-pressed="false" title="Reverse relay puzzle order">⇄ Reverse</button>
                 </div>
+
+                <div id="relay-nxn-builder" class="relay-builder hidden">
+                  <div class="relay-builder-row">
+                    <div class="custom-size-inputs">
+                      <label class="inline-num">
+                        <span>Range</span>
+                        <input id="input-relay-nxn-range" class="relay-range-input mono" type="text" value="2-6" placeholder="2-6" aria-label="N×N relay range">
+                      </label>
+                      <span class="muted-text small-text">e.g. 2-6 for 2×2 → 6×6</span>
+                    </div>
+                    <button id="btn-relay-nxn-apply" class="btn btn-sm btn-primary" type="button">Apply</button>
+                  </div>
+                  <div id="relay-nxn-preview" class="relay-stage-preview mono small-text" aria-live="polite"></div>
+                </div>
+
+                <div id="relay-height-builder" class="relay-builder hidden">
+                  <div class="relay-builder-row">
+                    <div class="custom-size-inputs">
+                      <label class="inline-num">
+                        <span>W Range</span>
+                        <input id="input-relay-height-range" class="relay-range-input mono" type="text" value="2-6" placeholder="2-6" aria-label="Height relay width range">
+                      </label>
+                      <label class="inline-num">
+                        <span>Height</span>
+                        <input id="input-relay-height-fixed" type="number" min="2" max="10" value="6" aria-label="Fixed relay height">
+                      </label>
+                    </div>
+                    <button id="btn-relay-height-apply" class="btn btn-sm btn-primary" type="button">Apply</button>
+                  </div>
+                  <div id="relay-height-preview" class="relay-stage-preview mono small-text" aria-live="polite"></div>
+                </div>
+
+                <div id="relay-width-builder" class="relay-builder hidden">
+                  <div class="relay-builder-row">
+                    <div class="custom-size-inputs">
+                      <label class="inline-num">
+                        <span>H Range</span>
+                        <input id="input-relay-width-range" class="relay-range-input mono" type="text" value="2-6" placeholder="2-6" aria-label="Width relay height range">
+                      </label>
+                      <label class="inline-num">
+                        <span>Width</span>
+                        <input id="input-relay-width-fixed" type="number" min="2" max="10" value="6" aria-label="Fixed relay width">
+                      </label>
+                    </div>
+                    <button id="btn-relay-width-apply" class="btn btn-sm btn-primary" type="button">Apply</button>
+                  </div>
+                  <div id="relay-width-preview" class="relay-stage-preview mono small-text" aria-live="polite"></div>
+                </div>
+
                 <div id="relay-custom-builder" class="relay-builder hidden">
                   <div id="relay-stage-list" class="relay-stage-list" aria-label="Custom relay puzzle sequence"></div>
                   <div class="relay-builder-row">
@@ -321,6 +376,7 @@
           </div>
 
           <div class="board-card card">
+            <span id="replay-scheme-badge" class="badge replay-scheme-badge" aria-live="polite"></span>
             <div id="replay-board" class="board-mount"></div>
             <div class="replay-transport">
               <div class="transport-buttons">
@@ -522,7 +578,7 @@
           <div class="setting-item">
             <div>
               <strong>Number Font</strong>
-              <p class="muted-text small-text">Choose the typeface used for tile numbers.</p>
+              <p class="muted-text small-text">Choose a built-in typeface or an uploaded custom font.</p>
             </div>
             <select id="set-tile-font" class="select-sm">
               <option value="sans">Sans-Serif (Default)</option>
@@ -532,7 +588,54 @@
               <option value="serif">Serif</option>
               <option value="slab">Slab / Typewriter</option>
               <option value="condensed">Condensed</option>
+              <option value="grotesk">Grotesk</option>
+              <option value="humanist">Humanist</option>
+              <option value="classic">Classic Serif</option>
+              <option value="modern">Modern Display</option>
+              <option value="tech">Tech / Code</option>
+              <option value="handwriting">Handwriting</option>
+              <option value="system">System UI</option>
             </select>
+          </div>
+
+          <div class="setting-item setting-item-column">
+            <div class="setting-item-row">
+              <div>
+                <strong>Upload Custom Font</strong>
+                <p class="muted-text small-text">Load a local .ttf, .otf, .woff, or .woff2 font file (max 2 MB).</p>
+              </div>
+              <label class="btn btn-sm file-label">
+                Upload Font
+                <input id="set-font-upload" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+              </label>
+            </div>
+            <div id="custom-font-list" class="custom-font-list hidden" aria-label="Uploaded custom fonts"></div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Number Style</strong>
+              <p class="muted-text small-text">Toggle bold, italic, or underline formatting for tile numbers.</p>
+            </div>
+            <div class="style-toggle-group" role="group" aria-label="Number style">
+              <button id="set-font-bold" class="btn btn-sm style-toggle-btn" type="button" aria-pressed="true" title="Bold"><strong>B</strong></button>
+              <button id="set-font-italic" class="btn btn-sm style-toggle-btn" type="button" aria-pressed="false" title="Italic"><em>I</em></button>
+              <button id="set-font-underline" class="btn btn-sm style-toggle-btn" type="button" aria-pressed="false" title="Underline"><span class="style-u">U</span></button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Puzzle Size</strong>
+              <p class="muted-text small-text">Adjust puzzle board display width (240–840 px).</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-board-size" type="range" min="240" max="840" step="10" value="480" aria-label="Puzzle size slider">
+              <span class="slider-num-box">
+                <input id="set-board-size-num" class="slider-num-input mono" type="number" min="240" max="840" step="1" value="480" aria-label="Puzzle size pixels">
+                <span class="slider-unit mono small-text">px</span>
+              </span>
+            </div>
           </div>
 
           <div class="setting-item">
@@ -576,6 +679,20 @@
 
           <div class="setting-item">
             <div>
+              <strong>Preview Strip Border</strong>
+              <p class="muted-text small-text">Border thickness of the small preview strips shown under numbers in Grids / multi-layer schemes (0–4 px).</p>
+            </div>
+            <div class="slider-wrap">
+              <input id="set-sec-bar-border" type="range" min="0" max="4" step="1" value="1" aria-label="Preview strip border slider">
+              <span class="slider-num-box">
+                <input id="set-sec-bar-border-num" class="slider-num-input mono" type="number" min="0" max="4" step="1" value="1" aria-label="Preview strip border pixels">
+                <span class="slider-unit mono small-text">px</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
               <strong>Block Shading Darkness</strong>
               <p class="muted-text small-text">Controls how strongly inactive Grids blocks are dimmed.</p>
             </div>
@@ -586,6 +703,24 @@
                 <span class="slider-unit mono small-text">%</span>
               </span>
             </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Grids Auto-Focus Shading</strong>
+              <p class="muted-text small-text">Automatically shade all blocks except the next block (1 → 2 → 3 → ...) from the previous or selected grid filter when entering a sub-scheme layer.</p>
+            </div>
+            <input id="set-grids-autofocus" type="checkbox" class="toggle-switch">
+          </div>
+
+          <div id="grids-focus-source-row" class="setting-item">
+            <div>
+              <strong>Grids Block Source (<span id="set-grids-source-puzzle-label" class="mono">4×4</span>)</strong>
+              <p class="muted-text small-text">Choose which grid block filter drives Auto-Focus shading on this puzzle size.</p>
+            </div>
+            <select id="set-grids-focus-source" class="select-sm" aria-label="Grids block source">
+              <option value="auto">Auto (previous grid with blocks)</option>
+            </select>
           </div>
 
           <div class="setting-item">
@@ -811,8 +946,8 @@
             <div id="layer-colors-wrap" class="color-pick-row hidden">
               <label class="color-pick-label">
                 <span>Color 1</span>
-                <input id="layer-color-1" type="color" value="#e94949">
-                <input id="layer-color-1-hex" class="hex-input mono" type="text" maxlength="7" value="#e94949" aria-label="Color 1 hex">
+                <input id="layer-color-1" type="color" value="#ff5d5d">
+                <input id="layer-color-1-hex" class="hex-input mono" type="text" maxlength="7" value="#ff5d5d" aria-label="Color 1 hex">
               </label>
               <label id="layer-color-2-wrap" class="color-pick-label">
                 <span>Color 2</span>
@@ -830,7 +965,7 @@
                 </div>
               </div>
               <div id="layer-custom-pickers" class="custom-color-pickers"></div>
-              <input id="layer-custom-list-input" class="scheme-input mono" type="text" placeholder="#e94949, #e9e949, #49e949, #4949e9" aria-label="Custom hex color list">
+              <input id="layer-custom-list-input" class="scheme-input mono" type="text" placeholder="#ff5d5d, #fff04a, #76ff5b, #84adff" aria-label="Custom hex color list">
             </div>
 
             <div id="layer-shade-wrap" class="hidden">
@@ -848,8 +983,8 @@
               <div class="color-pick-row">
                 <span class="small-text">Brush:</span>
                 <div id="layer-paint-swatches" class="paint-swatch-row"></div>
-                <input id="layer-paint-picker" type="color" value="#e94949" title="Custom brush color">
-                <input id="layer-paint-hex" class="hex-input mono" type="text" maxlength="7" value="#e94949" aria-label="Brush color hex">
+                <input id="layer-paint-picker" type="color" value="#ff5d5d" title="Custom brush color">
+                <input id="layer-paint-hex" class="hex-input mono" type="text" maxlength="7" value="#ff5d5d" aria-label="Brush color hex">
                 <button id="layer-fill-fringe" class="btn btn-sm" type="button">Fill from Fringe</button>
               </div>
             </div>

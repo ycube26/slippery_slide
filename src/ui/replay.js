@@ -4,6 +4,7 @@
  * or computed solver solutions step-by-step or in real time.
  */
 
+import { describeVisualSnapshot, resolveVisualSnapshotAtStep } from '../engine/colors.js';
 import {
   applySingleMove,
   compressMoves,
@@ -46,6 +47,7 @@ export class ReplayController {
     this.stepIndex = 0;
     this.playing = false;
     this.timerId = null;
+    this._lastAppliedSnap = undefined;
 
     this._bindEvents();
   }
@@ -120,6 +122,16 @@ export class ReplayController {
     const s = this.solve
       ? this.getVisualSettings(this.solve.cols, this.solve.rows)
       : this.getVisualSettings();
+    const rawBoardSize =
+      s.boardSize !== null && s.boardSize !== undefined && s.boardSize !== ''
+        ? Number(s.boardSize)
+        : NaN;
+    const replayBoardSize = Number.isFinite(rawBoardSize)
+      ? Math.max(240, Math.min(560, Math.round(rawBoardSize)))
+      : null;
+
+    this._lastAppliedSnap = undefined;
+
     this.boardView.configure({
       colorScheme: s.colorScheme,
       customImageDataUrl: s.customImageDataUrl,
@@ -127,27 +139,115 @@ export class ReplayController {
       nextCustomScheme: s.nextCustomScheme || null,
       activeLayerIndex: s.activeLayerIndex || 0,
       shadedBlocks: s.runtimeShadedBlocks ?? null,
+      shadingBlockLayer: s.runtimeShadedLayer || null,
       shadeOpacity: s.shadeOpacity ?? 0.65,
+      customFonts: Array.isArray(s.customFonts) ? s.customFonts : [],
       tileFont: s.tileFont || 'sans',
       tileFontSize: s.tileFontSize ?? 100,
+      tileFontBold: s.tileFontBold ?? true,
+      tileFontItalic: s.tileFontItalic ?? false,
+      tileFontUnderline: s.tileFontUnderline ?? false,
+      boardSize: replayBoardSize,
       numberBase: s.numberBase ?? 10,
       borderWidth: s.borderWidth ?? 1,
+      secBarBorderWidth: s.secBarBorderWidth ?? 1,
       showNumbers: s.showNumbers,
       slideMs: s.slideMs,
     });
     if (this.solve && this.states[this.stepIndex]) {
+      this._applyStepVisuals(this.stepIndex);
       this.boardView.render(this.states[this.stepIndex], this.solve.cols, this.solve.rows, true);
     }
+  }
+
+  _updateSchemeBadge(label) {
+    const badge = this.els.schemeBadge;
+    if (!badge) return;
+    if (label) {
+      badge.textContent = label;
+      badge.title = label;
+      badge.classList.remove('hidden');
+    } else {
+      badge.textContent = '';
+      badge.removeAttribute('title');
+      badge.classList.add('hidden');
+    }
+  }
+
+  _applyStepVisuals(stepIndex) {
+    if (!this.solve) {
+      this._updateSchemeBadge('');
+      return;
+    }
+
+    const base = this.getVisualSettings(this.solve.cols, this.solve.rows);
+    const hasTimeline =
+      this.activeTrack === 'user' &&
+      Array.isArray(this.solve.visualTimeline) &&
+      this.solve.visualTimeline.length > 0;
+
+    if (hasTimeline) {
+      const snap = resolveVisualSnapshotAtStep(this.solve.visualTimeline, stepIndex);
+      if (snap) {
+        if (this._lastAppliedSnap !== snap) {
+          this.boardView.configure({
+            colorScheme: snap.scheme,
+            customScheme: snap.customScheme || null,
+            nextCustomScheme: snap.nextScheme || null,
+            activeLayerIndex: snap.layerIndex || 0,
+            shadedBlocks: Array.isArray(snap.shadedBlocks) ? snap.shadedBlocks : null,
+            shadingBlockLayer: snap.shadingBlockLayer || null,
+            shadeOpacity: Number.isFinite(snap.shadeOpacity)
+              ? snap.shadeOpacity
+              : (base.shadeOpacity ?? 0.65),
+            customImageDataUrl: snap.customImageDataUrl || base.customImageDataUrl || null,
+          });
+          this._lastAppliedSnap = snap;
+        }
+        this._updateSchemeBadge(describeVisualSnapshot(snap));
+        return;
+      }
+    }
+
+    if (this._lastAppliedSnap !== null) {
+      this.boardView.configure({
+        colorScheme: base.colorScheme,
+        customScheme: base.activeCustomScheme || null,
+        nextCustomScheme: base.nextCustomScheme || null,
+        activeLayerIndex: base.activeLayerIndex || 0,
+        shadedBlocks: base.runtimeShadedBlocks ?? null,
+        shadingBlockLayer: base.runtimeShadedLayer || null,
+        shadeOpacity: base.shadeOpacity ?? 0.65,
+        secBarBorderWidth: base.secBarBorderWidth ?? 1,
+        customImageDataUrl: base.customImageDataUrl || null,
+      });
+      this._lastAppliedSnap = null;
+    }
+
+    const fallbackLabel = describeVisualSnapshot({
+      scheme: base.colorScheme,
+      customScheme: base.activeCustomScheme || null,
+      layerIndex: base.activeLayerIndex || 0,
+      shadedBlocks: base.runtimeShadedBlocks ?? null,
+      shadingBlockLayer: base.runtimeShadedLayer || null,
+    });
+    this._updateSchemeBadge(fallbackLabel);
   }
 
   loadSolve(solve) {
     this.pause();
     this.solve = solve;
     this.activeTrack = 'user';
+    this._lastAppliedSnap = undefined;
+    this.states = [];
+    this.stmMoves = [];
+    this.timestamps = [];
+    this.stepIndex = 0;
 
     if (!solve) {
       this.els.emptyState.classList.remove('hidden');
       this.els.content.classList.add('hidden');
+      this._updateSchemeBadge('');
       return;
     }
 
@@ -165,6 +265,7 @@ export class ReplayController {
     if (track === 'solver' && (!this.solve.solverResult || !this.solve.solverResult.solved)) return;
     this.pause();
     this.activeTrack = track;
+    this._lastAppliedSnap = undefined;
     this._rebuildTrack();
   }
 
@@ -356,6 +457,7 @@ export class ReplayController {
     const clamped = Math.max(0, Math.min(this.stmMoves.length, idx));
     this.stepIndex = clamped;
 
+    this._applyStepVisuals(clamped);
     this.boardView.render(this.states[clamped], this.solve.cols, this.solve.rows, instant);
     this.boardView.setSolvedState(clamped === this.stmMoves.length && this.stmMoves.length > 0 && this.activeTrack === 'solver');
 

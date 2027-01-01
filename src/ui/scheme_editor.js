@@ -12,6 +12,7 @@ import {
   createSchemeTemplate,
   describeLayer,
   getCustomSchemeTileStyle,
+  getEnabledLayerIndices,
   getLayerBandColors,
   getLayerBlockGrid,
   getTileFontFamily,
@@ -167,6 +168,9 @@ export class SchemeEditor {
     e.btnRemoveLayer.addEventListener('click', () => {
       if (!this.draft || this.draft.layers.length <= 1) return;
       this.draft.layers.splice(this.selectedLayerIdx, 1);
+      if (this.draft.layers.length > 0 && !this.draft.layers.some((l) => l.enabled !== false)) {
+        this.draft.layers[0].enabled = true;
+      }
       this.selectedLayerIdx = Math.max(0, this.selectedLayerIdx - 1);
       this._syncDraftIntoList();
       this._renderAll();
@@ -280,7 +284,7 @@ export class SchemeEditor {
     e.color1Hex.addEventListener('change', () => {
       const layer = this._currentLayer();
       if (!layer) return;
-      e.color1Hex.value = rgbToHex(hexToRgb(layer.color1 || '#e94949'));
+      e.color1Hex.value = rgbToHex(hexToRgb(layer.color1 || '#ff5d5d'));
     });
 
     e.color2.addEventListener('input', () => {
@@ -462,7 +466,13 @@ export class SchemeEditor {
       if (typeof l.showNextLayerBar !== 'boolean') {
         l.showNextLayerBar = fallbackBar;
       }
+      if (typeof l.enabled !== 'boolean') {
+        l.enabled = true;
+      }
     });
+    if (this.draft.layers.length > 0 && !this.draft.layers.some((l) => l.enabled !== false)) {
+      this.draft.layers[0].enabled = true;
+    }
 
     this.selectedLayerIdx = 0;
     this._renderAll();
@@ -752,18 +762,69 @@ export class SchemeEditor {
     stack.innerHTML = '';
     if (!this.draft) return;
 
+    const enabledCount = this.draft.layers.filter((l) => l.enabled !== false).length;
+
     this.draft.layers.forEach((layer, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `layer-row${idx === this.selectedLayerIdx ? ' active' : ''}`;
-      btn.innerHTML = `<span class="mono layer-tag">L${idx + 1}</span><span class="layer-desc">${describeLayer(layer)}</span>`;
-      btn.addEventListener('click', () => {
+      const isEnabled = layer.enabled !== false;
+      const isLastActive = isEnabled && enabledCount <= 1;
+
+      const row = document.createElement('div');
+      row.className = `layer-row${idx === this.selectedLayerIdx ? ' active' : ''}${isEnabled ? '' : ' is-disabled'}`;
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+
+      const tag = document.createElement('span');
+      tag.className = 'mono layer-tag';
+      tag.textContent = `L${idx + 1}`;
+
+      const desc = document.createElement('span');
+      desc.className = 'layer-desc';
+      desc.textContent = describeLayer(layer);
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'layer-toggle-btn';
+      toggleBtn.setAttribute('aria-pressed', String(isEnabled));
+      toggleBtn.textContent = isEnabled ? 'On' : 'Off';
+      toggleBtn.disabled = isLastActive;
+      toggleBtn.title = isLastActive
+        ? 'At least one layer must stay active'
+        : isEnabled
+          ? 'Deactivate layer'
+          : 'Activate layer';
+      toggleBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const curEnabled = layer.enabled !== false;
+        const curCount = this.draft.layers.filter((l) => l.enabled !== false).length;
+        if (curEnabled && curCount <= 1) {
+          this.onToast('At least one layer must stay active.');
+          return;
+        }
+        layer.enabled = !curEnabled;
+        this._syncDraftIntoList();
+        this._renderLayerStack();
+        this._renderPreview();
+      });
+
+      const selectLayer = () => {
         this.selectedLayerIdx = idx;
         this._renderLayerStack();
         this._renderLayerControls();
         this._renderPreview();
+      };
+
+      row.addEventListener('click', selectLayer);
+      row.addEventListener('keydown', (ev) => {
+        if (ev.target === row && (ev.key === 'Enter' || ev.key === ' ')) {
+          ev.preventDefault();
+          selectLayer();
+        }
       });
-      stack.appendChild(btn);
+
+      row.appendChild(tag);
+      row.appendChild(desc);
+      row.appendChild(toggleBtn);
+      stack.appendChild(row);
     });
 
     this.els.btnRemoveLayer.disabled = this.draft.layers.length <= 1;
@@ -802,7 +863,7 @@ export class SchemeEditor {
     e.blockW.value = String(layer.blockW || 4);
     e.blockH.value = String(layer.blockH || 4);
     e.blockSchemeSelect.value = layer.blockScheme || 'solid';
-    const c1Hex = rgbToHex(hexToRgb(layer.color1 || '#e94949'));
+    const c1Hex = rgbToHex(hexToRgb(layer.color1 || '#ff5d5d'));
     const c2Hex = rgbToHex(hexToRgb(layer.color2 || '#60a5fa'));
     e.color1.value = c1Hex;
     e.color1Hex.value = c1Hex;
@@ -983,16 +1044,30 @@ export class SchemeEditor {
 
   _renderPreview() {
     if (!this.draft) return;
-    const { cols, rows, shadeOpacity, tileFont, tileFontSize, numberBase, borderWidth } = this.getContext();
+    const {
+      cols,
+      rows,
+      shadeOpacity,
+      customFonts,
+      tileFont,
+      tileFontSize,
+      tileFontBold,
+      tileFontItalic,
+      tileFontUnderline,
+      numberBase,
+      borderWidth,
+      secBarBorderWidth,
+    } = this.getContext();
     const layer = this._currentLayer();
     const layerButtons = this.els.previewLayers;
     layerButtons.innerHTML = '';
 
-    this.draft.layers.forEach((_, idx) => {
+    this.draft.layers.forEach((l, idx) => {
+      const isEnabled = l.enabled !== false;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `chip-btn${idx === this.selectedLayerIdx ? ' active' : ''}`;
-      b.textContent = `L${idx + 1}`;
+      b.className = `chip-btn${idx === this.selectedLayerIdx ? ' active' : ''}${isEnabled ? '' : ' is-disabled'}`;
+      b.textContent = isEnabled ? `L${idx + 1}` : `L${idx + 1} (Off)`;
       b.addEventListener('click', () => {
         this.selectedLayerIdx = idx;
         this._renderLayerStack();
@@ -1003,22 +1078,60 @@ export class SchemeEditor {
     });
 
     const isPaint = layer && layer.type === 'custom-grid';
+    const isDisabledLayer = Boolean(layer && layer.enabled === false);
     this.els.previewHint.textContent = isPaint
-      ? 'Click or drag tiles below to paint individual colors.'
-      : `Previewing ${cols}×${rows} — ${describeLayer(layer)}`;
+      ? isDisabledLayer
+        ? 'Deactivated layer (skipped in play) — click or drag tiles below to paint individual colors.'
+        : 'Click or drag tiles below to paint individual colors.'
+      : isDisabledLayer
+        ? `Deactivated layer (skipped in play) — Previewing ${cols}×${rows} — ${describeLayer(layer)}`
+        : `Previewing ${cols}×${rows} — ${describeLayer(layer)}`;
 
     const grid = this.els.previewGrid;
     grid.innerHTML = '';
     grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
     grid.style.aspectRatio = `${cols} / ${rows}`;
+    const fontsList = Array.isArray(customFonts) ? customFonts : [];
+    const isBold = tileFontBold !== undefined ? Boolean(tileFontBold) : true;
+    const isItalic = Boolean(tileFontItalic);
+    const isUnderline = Boolean(tileFontUnderline);
+
     grid.style.setProperty('--cols', String(cols));
     grid.style.setProperty('--rows', String(rows));
     grid.style.setProperty('--shade-opacity', String(shadeOpacity ?? 0.65));
-    grid.style.setProperty('--tile-font-family', getTileFontFamily(tileFont || 'sans'));
+    grid.style.setProperty('--tile-font-family', getTileFontFamily(tileFont || 'sans', fontsList));
     const fs = Number(tileFontSize);
     grid.style.setProperty('--tile-font-mult', String((Number.isFinite(fs) ? Math.max(50, Math.min(150, Math.round(fs))) : 100) / 100));
+    grid.style.setProperty('--tile-font-weight', isBold ? '700' : '400');
+    grid.style.setProperty('--tile-font-style', isItalic ? 'italic' : 'normal');
+    grid.style.setProperty('--tile-text-decoration', isUnderline ? 'underline' : 'none');
     const bw = Number(borderWidth);
     grid.style.setProperty('--tile-border-width', `${Number.isFinite(bw) ? Math.max(0, Math.min(6, Math.round(bw))) : 1}px`);
+    const sbw = secBarBorderWidth === null || secBarBorderWidth === undefined || secBarBorderWidth === ''
+      ? NaN
+      : Number(secBarBorderWidth);
+    grid.style.setProperty('--sec-bar-border-width', `${Number.isFinite(sbw) ? Math.max(0, Math.min(4, Math.round(sbw))) : 1}px`);
+
+    const curSchemeIdx = this.schemes.findIndex((x) => x.id === this.draft.id);
+    let nextSchemeObj = null;
+    if (curSchemeIdx >= 0 && curSchemeIdx + 1 < this.schemes.length) {
+      nextSchemeObj = this.schemes[curSchemeIdx + 1];
+    } else if (curSchemeIdx === 0 && this.schemes.length === 1) {
+      const enabledIndices = getEnabledLayerIndices(this.draft);
+      const lastL = this.draft.layers[enabledIndices[enabledIndices.length - 1]];
+      if (lastL && lastL.type !== 'fringe') {
+        nextSchemeObj = { layers: [createLayerDefaults('fringe', cols, rows)] };
+      }
+    }
+
+    const previewScheme = isDisabledLayer
+      ? {
+          ...this.draft,
+          layers: this.draft.layers.map((l, idx) =>
+            idx === this.selectedLayerIdx ? { ...l, enabled: true } : l
+          ),
+        }
+      : this.draft;
 
     const solved = createSolvedBoard(cols, rows);
     for (let i = 0; i < solved.length; i++) {
@@ -1032,19 +1145,8 @@ export class SchemeEditor {
         continue;
       }
 
-      const curSchemeIdx = this.schemes.findIndex((x) => x.id === this.draft.id);
-      let nextSchemeObj = null;
-      if (curSchemeIdx >= 0 && curSchemeIdx + 1 < this.schemes.length) {
-        nextSchemeObj = this.schemes[curSchemeIdx + 1];
-      } else if (curSchemeIdx === 0 && this.schemes.length === 1) {
-        const lastL = this.draft.layers[this.draft.layers.length - 1];
-        if (lastL && lastL.type !== 'fringe') {
-          nextSchemeObj = { layers: [createLayerDefaults('fringe', cols, rows)] };
-        }
-      }
-
       const style = getCustomSchemeTileStyle(
-        this.draft,
+        previewScheme,
         this.selectedLayerIdx,
         tileVal,
         cols,

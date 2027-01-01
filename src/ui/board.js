@@ -37,12 +37,19 @@ export class BoardView {
     this.nextCustomScheme = null;
     this.activeLayerIndex = 0;
     this.shadedBlocks = null;
+    this.shadingBlockLayer = null;
     this.shadedTiles = new Set();
     this.shadeOpacity = 0.65;
+    this.customFonts = [];
     this.tileFont = 'sans';
     this.tileFontSize = 100;
+    this.tileFontBold = true;
+    this.tileFontItalic = false;
+    this.tileFontUnderline = false;
+    this.boardSize = null;
     this.numberBase = 10;
     this.borderWidth = 1;
+    this.secBarBorderWidth = 1;
     this.drillHighlight = null; // null | 'fringe' | 'last2rows' | 'last3x3'
     this.hintTile = null;
     this.solved = false;
@@ -74,6 +81,25 @@ export class BoardView {
     this.stage.setAttribute('aria-label', 'Sliding puzzle board');
     this.frame.appendChild(this.stage);
     this.container.appendChild(this.frame);
+    this._applyBoardSize();
+    this._applyTypographyStyles();
+    this.stage.style.setProperty('--sec-bar-border-width', `${this.secBarBorderWidth}px`);
+  }
+
+  _applyBoardSize() {
+    if (Number.isFinite(this.boardSize)) {
+      this.frame.style.setProperty('--board-size', `${this.boardSize}px`);
+    } else {
+      this.frame.style.removeProperty('--board-size');
+    }
+  }
+
+  _applyTypographyStyles() {
+    this.stage.style.setProperty('--tile-font-family', getTileFontFamily(this.tileFont, this.customFonts));
+    this.stage.style.setProperty('--tile-font-mult', String(this.tileFontSize / 100));
+    this.stage.style.setProperty('--tile-font-weight', this.tileFontBold ? '700' : '400');
+    this.stage.style.setProperty('--tile-font-style', this.tileFontItalic ? 'italic' : 'normal');
+    this.stage.style.setProperty('--tile-text-decoration', this.tileFontUnderline ? 'underline' : 'none');
   }
 
   _bindEvents() {
@@ -111,7 +137,7 @@ export class BoardView {
   }
 
   _syncHoverPausedUI() {
-    this.frame.classList.toggle('is-hover-paused', this.inputMode === 'hover' && this.shiftHeld && !this.solved);
+    this.frame.classList.toggle('is-hover-paused', this.inputMode === 'hover' && this.shiftHeld);
   }
 
   _cellFromClientXY(clientX, clientY) {
@@ -126,8 +152,6 @@ export class BoardView {
   }
 
   _handlePointerMove(e) {
-    if (this.solved) return;
-
     // Touch swipe detection
     if (e.pointerType === 'touch' && this.touchStart && !this.touchSwiped) {
       const dx = e.clientX - this.touchStart.x;
@@ -182,7 +206,6 @@ export class BoardView {
   }
 
   _handlePointerDown(e) {
-    if (this.solved) return;
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
 
     const cellIdx = this._cellFromClientXY(e.clientX, e.clientY);
@@ -210,7 +233,7 @@ export class BoardView {
 
   _handlePointerUp(e) {
     if (e.pointerType === 'touch' && this.touchStart) {
-      if (!this.touchSwiped && this.touchStart.cellIdx !== -1 && !this.solved) {
+      if (!this.touchSwiped && this.touchStart.cellIdx !== -1) {
         if (this._isCellMovable(this.touchStart.cellIdx)) {
           this.onCellSlide(this.touchStart.cellIdx);
         }
@@ -294,18 +317,61 @@ export class BoardView {
       this.shadedBlocks = opts.shadedBlocks;
       needRestyle = true;
     }
+    if (opts.shadingBlockLayer !== undefined) {
+      const prev = this.shadingBlockLayer;
+      const next = opts.shadingBlockLayer || null;
+      const changed =
+        (prev === null) !== (next === null) ||
+        (prev !== null &&
+          next !== null &&
+          (prev.type !== next.type || prev.blockW !== next.blockW || prev.blockH !== next.blockH));
+      this.shadingBlockLayer = next;
+      if (changed) {
+        needRestyle = true;
+      }
+    }
     if (opts.shadeOpacity !== undefined) {
-      this.shadeOpacity = Math.max(0, Math.min(0.95, Number(opts.shadeOpacity) || 0.65));
+      const so = Number(opts.shadeOpacity);
+      this.shadeOpacity = Number.isFinite(so) ? Math.max(0, Math.min(0.95, so)) : 0.65;
       this.stage.style.setProperty('--shade-opacity', String(this.shadeOpacity));
+    }
+    let fontFamilyChanged = false;
+    if (opts.customFonts !== undefined) {
+      this.customFonts = Array.isArray(opts.customFonts) ? opts.customFonts : [];
+      fontFamilyChanged = true;
     }
     if (opts.tileFont !== undefined) {
       this.tileFont = opts.tileFont || 'sans';
-      this.stage.style.setProperty('--tile-font-family', getTileFontFamily(this.tileFont));
+      fontFamilyChanged = true;
+    }
+    if (fontFamilyChanged) {
+      this.stage.style.setProperty('--tile-font-family', getTileFontFamily(this.tileFont, this.customFonts));
     }
     if (opts.tileFontSize !== undefined) {
       const fs = Number(opts.tileFontSize);
       this.tileFontSize = Number.isFinite(fs) ? Math.max(50, Math.min(150, Math.round(fs))) : 100;
       this.stage.style.setProperty('--tile-font-mult', String(this.tileFontSize / 100));
+    }
+    if (opts.tileFontBold !== undefined) {
+      this.tileFontBold = Boolean(opts.tileFontBold);
+      this.stage.style.setProperty('--tile-font-weight', this.tileFontBold ? '700' : '400');
+    }
+    if (opts.tileFontItalic !== undefined) {
+      this.tileFontItalic = Boolean(opts.tileFontItalic);
+      this.stage.style.setProperty('--tile-font-style', this.tileFontItalic ? 'italic' : 'normal');
+    }
+    if (opts.tileFontUnderline !== undefined) {
+      this.tileFontUnderline = Boolean(opts.tileFontUnderline);
+      this.stage.style.setProperty('--tile-text-decoration', this.tileFontUnderline ? 'underline' : 'none');
+    }
+    if (opts.boardSize !== undefined) {
+      if (opts.boardSize === null || opts.boardSize === '') {
+        this.boardSize = null;
+      } else {
+        const bs = Number(opts.boardSize);
+        this.boardSize = Number.isFinite(bs) ? Math.max(240, Math.min(840, Math.round(bs))) : null;
+      }
+      this._applyBoardSize();
     }
     if (opts.numberBase !== undefined) {
       const nb = Number(opts.numberBase);
@@ -322,6 +388,13 @@ export class BoardView {
       this.borderWidth = Number.isFinite(bw) ? Math.max(0, Math.min(6, Math.round(bw))) : 1;
       this.frame.style.setProperty('--tile-border-width', `${this.borderWidth}px`);
       this.stage.style.setProperty('--tile-border-width', `${this.borderWidth}px`);
+    }
+    if (opts.secBarBorderWidth !== undefined) {
+      const sbw = opts.secBarBorderWidth === null || opts.secBarBorderWidth === ''
+        ? NaN
+        : Number(opts.secBarBorderWidth);
+      this.secBarBorderWidth = Number.isFinite(sbw) ? Math.max(0, Math.min(4, Math.round(sbw))) : 1;
+      this.stage.style.setProperty('--sec-bar-border-width', `${this.secBarBorderWidth}px`);
     }
     if (opts.inputMode !== undefined) this.inputMode = opts.inputMode;
     if (opts.multiTile !== undefined) this.multiTile = Boolean(opts.multiTile);
@@ -364,12 +437,14 @@ export class BoardView {
     this.frame.style.setProperty('--cols', String(cols));
     this.frame.style.setProperty('--rows', String(rows));
     this.frame.style.setProperty('--tile-border-width', `${this.borderWidth}px`);
+    this._applyBoardSize();
     this.stage.style.setProperty('--cols', String(cols));
     this.stage.style.setProperty('--rows', String(rows));
     this.stage.style.setProperty('--slide-ms', `${this.slideMs}ms`);
-    this.stage.style.setProperty('--tile-font-family', getTileFontFamily(this.tileFont));
-    this.stage.style.setProperty('--tile-font-mult', String(this.tileFontSize / 100));
+    this.stage.style.setProperty('--shade-opacity', String(this.shadeOpacity));
+    this._applyTypographyStyles();
     this.stage.style.setProperty('--tile-border-width', `${this.borderWidth}px`);
+    this.stage.style.setProperty('--sec-bar-border-width', `${this.secBarBorderWidth}px`);
 
     this._applyFontScale();
 
@@ -442,7 +517,8 @@ export class BoardView {
         this.customScheme,
         this.activeLayerIndex,
         this.nextCustomScheme,
-        this.shadedBlocks
+        this.shadedBlocks,
+        this.shadingBlockLayer
       );
       const isShaded = Boolean(app.shaded);
       if (isShaded) this.shadedTiles.add(tileVal);
@@ -522,7 +598,7 @@ export class BoardView {
   }
 
   _updateMovableHighlights() {
-    if (!this.interactive || this.solved || !this.board.length) {
+    if (!this.interactive || !this.board.length) {
       for (const el of this.tileEls.values()) {
         el.classList.remove('is-movable', 'is-hover-target');
       }
